@@ -1,0 +1,10 @@
+node_modules/
+out/
+dist/
+test-results/
+*.jks
+*.keystore
+android/**/build/
+android/.gradle/
+android/local.properties
+*service-account*.json
