@@ -1,0 +1,55 @@
+plugins { id 'com.android.application' }
+
+// المعرّف مؤقت: لا يمكن تغييره بعد أول رفع على Google Play، ويحتاج تأكيد صاحب المشروع
+def appId = 'io.github.eyad0566991978_ops.athar'
+
+android {
+    namespace = 'io.github.eyad0566991978_ops.athar'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = appId
+        minSdk = 24
+        targetSdk = 36
+        versionCode = 22
+        versionName = '1.0.0'
+    }
+    flavorDimensions = ['env']
+    productFlavors {
+        production {
+            dimension = 'env'
+            manifestPlaceholders = [host: 'eyad0566991978-ops.github.io', path: '/athar/']
+            resValue 'string', 'app_name', 'أثر'
+            resValue 'string', 'launch_url', 'https://eyad0566991978-ops.github.io/athar/'
+        }
+        development {
+            dimension = 'env'
+            applicationIdSuffix = '.dev'
+            manifestPlaceholders = [host: 'eyad0566991978-ops.github.io', path: '/athar/beta/']
+            resValue 'string', 'app_name', 'أثر تجريبي'
+            resValue 'string', 'launch_url', 'https://eyad0566991978-ops.github.io/athar/beta/'
+        }
+    }
+    buildFeatures { resValues = true }
+    signingConfigs {
+        // المفتاح وكلمات المرور من أسرار GitHub أو متغيرات البيئة فقط، ولا تُكتب هنا
+        if (System.getenv('ATHAR_KEYSTORE')) {
+            upload {
+                storeFile = file(System.getenv('ATHAR_KEYSTORE'))
+                storePassword = System.getenv('ATHAR_STORE_PASSWORD')
+                keyAlias = System.getenv('ATHAR_KEY_ALIAS')
+                keyPassword = System.getenv('ATHAR_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (System.getenv('ATHAR_KEYSTORE')) signingConfig = signingConfigs.upload
+        }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }
