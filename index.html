@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl" data-theme="dark">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WVuUGZwNCDuhxJO0SNy9B5XXW6ank6pZUqLmiWZUVSY='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data:; media-src blob: https://cdn.islamic.network; connect-src 'self' https://cdn.islamic.network; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f0f10">
@@ -306,8 +308,39 @@ $('#splashIn').innerHTML='<img src="icon-512.png" alt="" style="width:160px;heig
 const DEF={v:1,updatedAt:0,prefs:{lang:'ar',theme:'dark',fs:26,mode:'page',hidden:false,tafsir:false,sound:true,vibrate:true,errAlert:true,sessionSound:true,hint:true,autoNext:true,rHide:true,brandSound:true,name:''},
  marks:[],last:null,recent:[],sessions:[],mem:{},memLog:[],review:{},goals:[],plan:{daily:5,dir:'back',reviewDaily:1},groups:[]};
 const fresh=()=>JSON.parse(JSON.stringify(DEF));
-function merge(o){const s=Object.assign(fresh(),o||{});s.prefs=Object.assign({},DEF.prefs,(o||{}).prefs);s.plan=Object.assign({},DEF.plan,(o||{}).plan);return s}
-let S;try{S=merge(JSON.parse(localStorage.getItem('athar.state')||'{}'))}catch(e){S=fresh()}
+/* فحص البيانات المحفوظة قبل استخدامها: لا ندخل إلا الحقول المعروفة وبأنواعها وحدودها الصحيحة.
+   السبب: التخزين مشترك مع أي صفحة على نفس العنوان، والنسخة الاحتياطية ملف يأتي من الخارج، وقيم منها تدخل في HTML.
+   أي حقل جديد في S يجب أن يُضاف هنا، وإلا لن يُحفظ. */
+function merge(o){o=o&&typeof o==='object'&&!Array.isArray(o)?o:{};const s=fresh(),
+  obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},arr=v=>Array.isArray(v)?v:[],has=(x,k)=>Object.prototype.hasOwnProperty.call(x,k),
+  ok=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b,int=(v,a,b,d)=>typeof v==='number'&&Number.isFinite(v)?Math.min(b,Math.max(a,Math.round(v))):d,
+  one=(v,l,d)=>l.includes(v)?v:d,str=(v,n)=>typeof v==='string'?v.slice(0,n):'',TS=8e15,ref=r=>Array.isArray(r)&&ok(r[0],1,114)&&ok(r[1],1,286),
+  day=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v);
+ s.updatedAt=int(o.updatedAt,0,TS,0);
+ const p=obj(o.prefs);for(const k of Object.keys(DEF.prefs))if(typeof DEF.prefs[k]==='boolean'&&typeof p[k]==='boolean')s.prefs[k]=p[k];
+ s.prefs.lang=one(p.lang,['ar','en'],'ar');s.prefs.theme=one(p.theme,['dark','light'],'dark');s.prefs.mode=one(p.mode,['page','text'],'page');s.prefs.fs=int(p.fs,18,44,26);s.prefs.name=str(p.name,30);
+ s.marks=[...new Set(arr(o.marks).filter(k=>typeof k==='string'&&/^\d{1,3}:\d{1,3}$/.test(k)&&ref(k.split(':').map(Number))))];
+ s.last=ref(o.last)?[o.last[0],o.last[1]]:null;s.recent=arr(o.recent).filter(ref).map(r=>[r[0],r[1]]).slice(0,6);
+ s.sessions=arr(o.sessions).slice(-3000).map(obj).filter(x=>(x.type==='read'||x.type==='tasmee')&&ok(x.start,0,TS)).map(x=>{
+  const b={id:str(x.id,16),type:x.type,start:x.start,end:int(x.end,0,TS,x.start),dur:int(x.dur,0,1e7,0),surahs:arr(x.surahs).filter(v=>ok(v,1,114))};
+  if(x.type==='read')return Object.assign(b,{pages:arr(x.pages).filter(v=>ok(v,1,604)),ayahs:int(x.ayahs,0,6236,0)});
+  if(!ref([x.s,x.from])||!ref([x.s,x.to]))return null;
+  return Object.assign(b,{s:x.s,from:x.from,to:x.to,wordsN:int(x.wordsN,0,1e5,0),okN:int(x.okN,0,1e5,0),ayahsN:int(x.ayahsN,0,6236,0),pagesN:int(x.pagesN,0,604,0),
+   mistakes:arr(x.mistakes).slice(0,300).map(obj).filter(m=>ref([m.s,m.a])).map(m=>{const r={s:m.s,a:m.a,w:int(m.w,-1,1e4,-1),kind:one(m.kind,['wrong','missed','extra'],'wrong'),exp:str(m.exp,200),got:str(m.got,200)};if(typeof m.d==='string')r.d=str(m.d,200);return r})})}).filter(Boolean);
+ const m=obj(o.mem);for(const k of Object.keys(m))if(/^\d{1,3}$/.test(k)&&ok(+k,1,114)){const v=[...new Set(arr(m[k]).filter(a=>ok(a,1,286)))].sort((x,y)=>x-y);if(v.length)s.mem[k]=v}
+ s.memLog=arr(o.memLog).map(obj).filter(x=>ok(x.ts,0,TS)&&ok(x.s,1,114)).map(x=>({ts:x.ts,s:x.s,n:int(x.n,0,286,0),pages:int(x.pages,0,604,0)}));
+ const rv=obj(o.review);for(const k of Object.keys(rv))if(/^\d{1,3}$/.test(k)&&ok(+k,1,114)&&ok(rv[k],0,TS))s.review[k]=rv[k];
+ s.goals=arr(o.goals).slice(0,500).map(obj).map((g,i)=>({id:/^[a-z0-9]{1,16}$/.test(g.id)?g.id:'g'+i,status:one(g.status,['active','completed','archived'],'active'),created:int(g.created,0,TS,0),kind:one(g.kind,['read','memorize','review'],'read'),unit:one(g.unit,['ayahs','pages'],'ayahs'),amount:int(g.amount,1,6236,5),period:one(g.period,['daily','weekly','monthly','once'],'daily'),start:day(g.start)?g.start:'2026-01-01'}));
+ const pl=obj(o.plan);s.plan={daily:int(pl.daily,1,50,5),dir:one(pl.dir,['back','fwd'],'back'),reviewDaily:int(pl.reviewDaily,1,20,1)};
+ s.groups=[...new Set(arr(o.groups).filter(c=>typeof c==='string'&&/^[A-Z0-9]{6}$/.test(c)))].slice(0,100);
+ const ED=v=>typeof v==='string'&&/^ar\.[a-z]{2,40}$/.test(v);
+ if(has(o,'audio')){const a=obj(o.audio);s.audio={ed:ED(a.ed)?a.ed:'ar.alafasy',speed:int(a.speed,0,5,2),repA:int(a.repA,0,3,0),repR:int(a.repR,0,3,0)}}
+ if(has(o,'dls'))s.dls=arr(o.dls).map(obj).filter(d=>ok(d.s,1,114)&&ED(d.ed)&&ok(d.n,1,286)).map(d=>({s:d.s,ed:d.ed,n:d.n,done:int(d.done,0,d.n,0)}));
+ return s}
+/* بعد تحميل المصحف: نحذف أي مرجع لآية غير موجودة فعلاً في سورتها */
+function refineState(){const v=(s,a)=>a<=SUR(s).a.length;S.marks=S.marks.filter(k=>v(...k.split(':').map(Number)));if(S.last&&!v(...S.last))S.last=null;S.recent=S.recent.filter(r=>v(...r));
+ for(const s of Object.keys(S.mem)){S.mem[s]=S.mem[s].filter(a=>v(s,a));if(!S.mem[s].length)delete S.mem[s]}}
+let S;{let raw=null;try{raw=localStorage.getItem('athar.state');S=merge(JSON.parse(raw||'{}'))}catch(e){S=fresh();if(raw)try{localStorage.setItem('athar.state.bad',raw)}catch(e2){}}}
 let DB=null,USER=null,UID=null,USER_NAME='',DICT=null,dbTimer=null,dbBusy=false;
 function save(){S.updatedAt=Date.now();try{localStorage.setItem('athar.state',JSON.stringify(S))}catch(e){}if(DB&&UID){clearTimeout(dbTimer);dbTimer=setTimeout(pushDb,1500)}}
 async function pushDb(){if(dbBusy){dbTimer=setTimeout(pushDb,800);return}dbBusy=true;
@@ -326,7 +359,8 @@ const weekStart=d=>{d=sod(d);d.setDate(d.getDate()-d.getDay());return d};
 const monthStart=d=>{d=sod(d);d.setDate(1);return d};
 const fmtMin=s=>{const m=Math.round((s||0)/60);return m<60?num(m)+tr(' د',' min'):num(Math.floor(m/60))+tr(' س ','h ')+num(m%60)+tr(' د','m')};
 const fmtDate=ts=>new Date(ts).toLocaleDateString(AR()?'ar':'en',{weekday:'short',day:'numeric',month:'short'});
-const uid=()=>Math.random().toString(36).slice(2,10);
+const rnd=(n,abc)=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>abc[b%32]).join('');
+const uid=()=>rnd(8,'abcdefghijkmnpqrstuvwxyz23456789');
 const dayWord=n=>AR()?(n===1||n===0||n>10?'يوم':n===2?'يومان':'أيام'):(n===1?'day':'days');
 let tmT;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(tmT);tmT=setTimeout(()=>e.classList.remove('show'),1900)}
 function applyPrefs(){const r=document.documentElement;r.dataset.theme=S.prefs.theme;r.lang=S.prefs.lang;r.dir=AR()?'rtl':'ltr';r.style.setProperty('--qs',S.prefs.fs+'px')}
@@ -341,7 +375,7 @@ const clean=x=>x.replace(/^﻿/,'');
 let BSM_N='';
 function prepQuran(){Q.surahs.forEach(s=>s.name=s.name.replace(/\u06E1/g,'\u0652'));PAGES={};JUZ=[];HIZB=[];FLAT=[];
  Q.surahs.forEach(s=>s.a.forEach((x,i)=>{const r=[s.n,i+1];FLAT.push(r);(PAGES[x[2]]||(PAGES[x[2]]=[])).push(r);if(!JUZ[x[1]])JUZ[x[1]]=r;const h=Math.ceil((x[3]||1)/4);if(!HIZB[h])HIZB[h]=r}));
- MAXPG=Math.max(...Object.keys(PAGES).map(Number));BSM_N=norm(clean(A(1,1)[0]))}
+ MAXPG=Math.max(...Object.keys(PAGES).map(Number));BSM_N=norm(clean(A(1,1)[0]));refineState()}
 /* يفصل البسملة عن أول آية (في بيانات Tanzil هي ملتصقة بالآية الأولى) */
 function stripBsm(s,a,txt){if(a!==1||s===1||s===9)return txt;const w=txt.split(' ');for(let k=3;k<=5&&k<w.length;k++){if(norm(w.slice(0,k).join(' '))===BSM_N)return w.slice(k).join(' ')}return txt}
 const pageOf=(s,a)=>A(s,a)[2];
@@ -537,7 +571,7 @@ async function vCommunity(){header('community');
  $('#gjoin').onclick=()=>sheet(tr('انضم إلى مجموعة','Join'),`<div class="fld"><label for="jc">${tr('رمز المجموعة (٦ خانات)','Group code (6 chars)')}</label><input class="inp" id="jc" maxlength="6" dir="ltr" autocomplete="off" style="text-transform:uppercase;letter-spacing:4px;text-align:center"></div><button class="btn e w" id="jgo">${tr('انضمام','Join')}</button>`,()=>{$('#jgo').onclick=async()=>{const c=$('#jc').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))return toast(tr('الرمز غير صحيح','Invalid code'));
   $('#jgo').disabled=true;const g=await getGroup(c);if(!g){$('#jgo').disabled=false;return toast(tr('لا توجد مجموعة بهذا الرمز','No group with this code'))}if(!S.groups.includes(c))S.groups.push(c);save();try{await pushProgress()}catch(e){}closeSheet();go('#g-'+c)}});
  $('#gnew').onclick=()=>sheet(tr('مجموعة جديدة','New group'),`<div class="fld"><label for="gn">${tr('اسم المجموعة','Name')}</label><input class="inp" id="gn" maxlength="40"></div><div class="fld"><label for="gt">${tr('النوع','Type')}</label><select class="inp" id="gt"><option value="family">${tr('عائلة','Family')}</option><option value="friends">${tr('أصدقاء','Friends')}</option></select></div><div class="fld"><label for="gtg">${tr('تحدي أسبوعي: عدد صفحات المجموعة','Weekly challenge (pages)')}</label><input class="inp" id="gtg" type="number" min="1" value="50"></div><button class="btn e w" id="gc">${tr('إنشاء','Create')}</button>`,()=>{$('#gc').onclick=async()=>{const n=$('#gn').value.trim();if(!n)return toast(tr('اكتب اسم المجموعة','Enter a name'));$('#gc').disabled=true;
-  const c=[...Array(6)].map(()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
+  const c=rnd(6,'ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
   try{await withTimeout(DB.doc('groups/'+c).set({name:n,type:$('#gt').value,target:Math.max(1,+$('#gtg').value||50),owner:UID,created:Date.now()}));S.groups.push(c);save();try{await pushProgress()}catch(e){}closeSheet();go('#g-'+c)}catch(e){$('#gc').disabled=false;toast(tr('تعذر الإنشاء — قد لا تملك صلاحية الكتابة','Could not create'))}}})}
 async function vGroup(c){subHeader(tr('المجموعة','Group'),'#community');if(!DB)return go('#community');$('#view').innerHTML=`<div class="load"><div class="spin"></div></div>`;
  const g=await getGroup(c);let ps=[];try{ps=(await getProgress()).filter(p=>(p.groups||[]).includes(c))}catch(e){}
@@ -876,16 +910,31 @@ function vPrefs(sec){subHeader('','#home');
  <h3 class="s" id="sec-notif">${tr('إشعارات','Notifications')}</h3><div class="grp">${info('bell',tr('تذكيرات القراءة والحفظ والمراجعة','Reading, memorization & review reminders'),tr('غير متاحة في نسخة الويب لأن الصفحة لا تستطيع إرسال إشعارات للجهاز. ستتوفر في تطبيق الموبايل. حالياً تجد سلسلة أيامك وأهداف اليوم في الصفحة الرئيسية.','Not available on web; coming in the mobile app.'))}</div>
  <h3 class="s">${tr('الأصوات والتفاعل الحسي','Sounds & haptics')}</h3><div class="grp">${tg('errAlert',tr('تنبيهات الأخطاء','Mistake alerts'))}${tg('vibrate',tr('اهتزاز الجهاز (على الأجهزة الداعمة)','Vibration (supported devices)'))}${tg('sound',tr('مؤثرات صوتية','Sound effects'))}${tg('sessionSound',tr('صوت بدء وإيقاف الجلسة','Session start/stop sound'))}${tg('brandSound',tr('صوت هوية أثر (الافتتاح وزر التلاوة)','ATHAR sound (launch & recite button)'))}</div>
  <h3 class="s">${tr('التنزيلات','Downloads')}</h3><div class="grp">${row('radio',tr('القراء وتنزيل التلاوات','Reciters & downloads'),'','#reciters')}${info('tr',tr('ترجمة','Translation'),tr('لم تُضف بعد','Not added yet'))}${info('tafsir',tr('تفسير','Tafsir'),tr('التفسير الميسر — مضمّن ويعمل دون إنترنت ✓','Al-Muyassar — bundled ✓'))}</div>
- <h3 class="s">${tr('الخصوصية','Privacy')}</h3><div class="grp">${row('lock',tr('استخدام البيانات','Data usage'),'','','pData')}${row('minus',tr('حذف جميع البيانات والتسجيلات','Delete all data'),'','','pDel','dng')}</div>
+ <h3 class="s">${tr('الخصوصية','Privacy')}</h3><div class="grp">${row('lock',tr('استخدام البيانات','Data usage'),'','','pData')}${IN_CLAUDE?'':row('share',tr('حفظ نسخة احتياطية من بياناتي','Back up my data'),'','','pExp')+row('hist',tr('استرجاع بياناتي من نسخة','Restore from a backup'),'','','pImp')}${row('minus',tr('حذف جميع البيانات والتسجيلات','Delete all data'),'','','pDel','dng')}</div>
  <h3 class="s">${tr('عن أثر','About')}</h3><div class="grp">${row('star',tr('مزايا أثر (Premium)','Features (Premium)'),'','#premium')}${info('book',tr('مصادر المحتوى','Sources'),tr('نص القرآن: الرسم العثماني من مشروع Tanzil عبر Al-Quran Cloud API. التفسير الميسر: مجمع الملك فهد لطباعة المصحف الشريف.','Quran: Uthmani text from Tanzil via Al-Quran Cloud API. Tafsir: King Fahd Complex.'))}</div>
  <p class="mute ctr" style="font-size:13px;margin-top:18px">أثر – ATHAR • ${tr('نسخة الجوال','Mobile')} 0.4</p>`;
  $('#pFmt').onclick=fmtSheet;
  $('#pLang').onclick=()=>pick(tr('اللغة','Language'),[['ar','العربية'],['en','English']],S.prefs.lang,v=>{S.prefs.lang=v;save();applyPrefs();vPrefs()});
  $('#pTheme').onclick=()=>pick(tr('المظهر','Theme'),[['dark',tr('داكن','Dark')],['light',tr('فاتح','Light')]],S.prefs.theme,v=>{S.prefs.theme=v;save();applyPrefs();vPrefs()});
  $$('[data-tg]').forEach(b=>b.onclick=()=>{const k=b.dataset.tg;S.prefs[k]=!S.prefs[k];save();b.querySelector('.tg').classList.toggle('on',S.prefs[k])});
- $('#pData').onclick=()=>sheet(tr('استخدام البيانات','Data usage'),`<p style="line-height:2">${tr('• تقدمك (الجلسات، الحفظ، الأهداف، الإشارات) يُحفظ على جهازك فقط، ولا يراه غيرك.<br>• في المجتمع يرى أعضاء مجموعاتك أرقاماً عامة فقط: صفحات الأسبوع، السلسلة، عدد الآيات المحفوظة.<br>• التسميع: لا يحفظ أثر أي تسجيل صوتي. الصوت يتحول إلى نص لحظياً، ونحفظ فقط الكلمات الخاطئة والمنسية في سجل الأخطاء.','• Progress is stored in your browser and privately synced to your Claude account.<br>• Group members see only summary numbers.<br>• No audio is stored; only mistaken words are logged.')}</p>`);
- $('#pDel').onclick=()=>confirmBox(tr('سيُحذف كل تقدمك: الجلسات والحفظ والأهداف والإشارات وسجل الأخطاء، من هذا المتصفح ومن حسابك. لا يمكن التراجع. متابعة؟','All progress will be deleted permanently. Continue?'),async()=>{const keep=S.prefs;S=fresh();S.prefs=keep;save();if(DB&&UID){try{await DB.collection('progress').doc(UID).delete()}catch(e){}}toast(tr('حُذفت البيانات','Data deleted'));go('#home')});
+ $('#pData').onclick=()=>sheet(tr('استخدام البيانات','Data usage'),`<p style="line-height:2">${tr('• تقدمك (الجلسات، الحفظ، الأهداف، الإشارات) يُحفظ على جهازك فقط، ولا يراه غيرك.<br>• في المجتمع يرى أعضاء مجموعاتك أرقاماً عامة فقط: صفحات الأسبوع، السلسلة، عدد الآيات المحفوظة.<br>• التسميع: لا يحفظ أثر أي تسجيل صوتي. الصوت يتحول إلى نص لحظياً، ونحفظ فقط الكلمات الخاطئة والمنسية في سجل الأخطاء.<br>• أثناء التسميع، قد يرسل جهازك صوتك إلى خدمة التعرف على الكلام الخاصة به (مثل Apple أو Google) لتحويله إلى نص، حسب سياسة خصوصيتها.<br>• الاستماع للقراء يتصل بموقع cdn.islamic.network، والخطوط تأتي من Google Fonts.','• Progress is stored in your browser and privately synced to your Claude account.<br>• Group members see only summary numbers.<br>• No audio is stored; only mistaken words are logged.<br>• While reciting, your device may send your voice to its own speech service (such as Apple or Google) to turn it into text.<br>• Listening connects to cdn.islamic.network; fonts come from Google Fonts.')}</p>`);
+ if($('#pExp')){$('#pExp').onclick=exportData;$('#pImp').onclick=importData}
+ $('#pDel').onclick=()=>confirmBox(tr('سيُحذف كل تقدمك: الجلسات والحفظ والأهداف والإشارات وسجل الأخطاء، من هذا المتصفح ومن حسابك. لا يمكن التراجع. متابعة؟','All progress will be deleted permanently. Continue?'),async()=>{const keep=S.prefs;auStop();S=fresh();S.prefs=keep;save();try{localStorage.removeItem('athar.state.bad')}catch(e){}try{await caches.delete('athar-audio')}catch(e){}if(DB&&UID){try{await DB.collection('progress').doc(UID).delete()}catch(e){}}toast(tr('حُذفت البيانات','Data deleted'));go('#home')});
  if(sec){const e=document.getElementById('sec-'+sec);if(e)setTimeout(()=>e.scrollIntoView(),50)}}
+/* ===== النسخة الاحتياطية لبيانات المستخدم =====
+   ملف JSON على جهاز المستخدم فقط، لا يُرسل لأي خادم. قائمة التنزيلات لا تُنسخ لأن ملفات الصوت نفسها ليست في الملف. */
+const BK_MAX=4*1024*1024;
+async function exportData(){const st=JSON.parse(JSON.stringify(S));delete st.dls;const name='athar-backup-'+today()+'.json',f=new File([JSON.stringify({app:'athar',v:1,at:Date.now(),state:st})],name,{type:'application/json'});
+ try{if(/iP(hone|ad|od)|Android/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
+ const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);toast(tr('تم حفظ النسخة الاحتياطية','Backup saved'))}
+/* يرفض أي ملف ليس نسخة أثر: الحجم، الامتداد، التركيب، ثم merge يفحص كل حقل. يرجع الحالة المفحوصة أو يرمي رمز الخطأ. */
+async function readBackup(f){if(!f||!/\.json$/i.test(f.name))throw 'type';if(f.size>BK_MAX)throw 'size';let j;try{j=JSON.parse(await f.text())}catch(e){throw 'type'}
+ if(!j||j.app!=='athar'||j.v!==1||!j.state||typeof j.state!=='object'||Array.isArray(j.state))throw 'type';return merge(j.state)}
+function importData(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{let n;try{n=await readBackup(i.files[0])}catch(e){toast(e==='size'?tr('الملف أكبر من المسموح','File is too large'):tr('هذا ليس ملف نسخة احتياطية من أثر','Not an ATHAR backup file'));return}
+ confirmBox(tr('ستُستبدل بياناتك الحالية على هذا الجهاز ببيانات النسخة: ','Your current data will be replaced by the backup: ')+num(n.sessions.length)+tr(' جلسة، ',' sessions, ')+num(n.marks.length)+tr(' إشارة مرجعية، ',' bookmarks, ')+num(Object.values(n.mem).reduce((t,a)=>t+a.length,0))+tr(' آية محفوظة. متابعة؟',' memorized ayahs. Continue?'),()=>applyBackup(n))};i.click()}
+function applyBackup(n){const old=S;if(old.dls)n.dls=old.dls;else delete n.dls;S=n;refineState();S.updatedAt=Date.now();
+ try{localStorage.setItem('athar.state',JSON.stringify(S))}catch(e){S=old;toast(tr('لا توجد مساحة كافية. لم يتغير شيء.','Not enough space. Nothing changed.'));return false}
+ save();applyPrefs();route();toast(tr('تم استرجاع بياناتك','Data restored'));return true}
 function pick(title,opts,cur,cb){sheet(title,opts.map(([v,l])=>`<button class="opt ${v===cur?'on':''}" data-v="${v}"><span class="tx"><b>${l}</b></span><span class="rd"></span></button>`).join(''),()=>$$('#sheetRoot .opt').forEach(b=>b.onclick=()=>{closeSheet();cb(b.dataset.v)}))}
 
 /* ===== المزايا والملف ===== */
@@ -950,7 +999,7 @@ fetch('quran.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{Q=j;pre
  if(!dict)initWebSpeech();if(dict){DICT=dict;try{DICT.onFinal(({text})=>handleText(text||''));DICT.onPartial(({text})=>partialText(text||''));DICT.onState(({state})=>{if(RC&&state==='idle'&&RC.run){closeSeg();setRun(false)}})}catch(e){}const n=$('#rnoDict');if(n)n.hidden=true}
  USER=user;if(user){try{UID=await user.id()}catch(e){}try{const me=await user.me();USER_NAME=(me&&me.name)||''}catch(e){}}
  if(db&&UID){DB=db;try{const d=await withTimeout(DB.collection('data/users/'+UID).doc('state').get());const v=docData(d);
-   if(v&&v.json&&v.updatedAt>S.updatedAt){S=merge(JSON.parse(v.json));try{localStorage.setItem('athar.state',JSON.stringify(S))}catch(e){}applyPrefs()}else if(S.updatedAt)pushDb()}catch(e){}}
+   if(v&&v.json&&v.updatedAt>S.updatedAt){S=merge(JSON.parse(v.json));if(Q)refineState();try{localStorage.setItem('athar.state',JSON.stringify(S))}catch(e){}applyPrefs()}else if(S.updatedAt)pushDb()}catch(e){}}
  if(Q&&/^(|#home|#community|#profile|#prefs)$/.test(location.hash))route()}catch(e){}})();
 }
 </script>
