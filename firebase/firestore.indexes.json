@@ -1,0 +1,14 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "sessions", "fieldPath": "d", "indexes": [] },
+    { "collectionGroup": "goals", "fieldPath": "d", "indexes": [] },
+    { "collectionGroup": "bookmarks", "fieldPath": "d", "indexes": [] },
+    { "collectionGroup": "progress", "fieldPath": "d", "indexes": [] },
+    { "collectionGroup": "mistakes", "fieldPath": "d", "indexes": [] },
+    { "collectionGroup": "badges", "fieldPath": "d", "indexes": [] },
+    { "collectionGroup": "memlog", "fieldPath": "d", "indexes": [] },
+    { "collectionGroup": "worship", "fieldPath": "d", "indexes": [] },
+    { "collectionGroup": "settings", "fieldPath": "d", "indexes": [] }
+  ]
+}
