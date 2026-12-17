@@ -1,0 +1,147 @@
+﻿# Build the installable phone version (mobile/) from web/index.html.
+# PowerShell port of build_mobile.py, for machines without Python.
+# Usage:  powershell -ExecutionPolicy Bypass -File tools\build_mobile.ps1 -CacheVersion 11 [-Out <dir>]
+param(
+  [Parameter(Mandatory=$true)][int]$CacheVersion,
+  [string]$Root = '',
+  [string]$Out = '',
+  [switch]$Beta,
+  # Path to a Firebase web config (JSON). Without it the build has no account layer, only local storage.
+  [string]$Firebase = '',
+  [string]$Contact = ''
+)
+$ErrorActionPreference = 'Stop'
+if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path) }
+if (-not $Out) { $Out = Join-Path $Root $(if ($Beta) { 'beta' } else { 'mobile' }) }
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$s = [IO.File]::ReadAllText((Join-Path $Root 'web/index.html'), $utf8)
+
+$WS = @'
+function webSpeech(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return null;let r=null,fin=null,par=null,st=null,want=false;
+ const mk=()=>{r=new R();r.lang='ar-SA';r.continuous=true;r.interimResults=true;r.maxAlternatives=5;
+  r.onresult=e=>{let p='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){if(fin)fin({text:x[0].transcript,confidence:x[0].confidence,alts:[...x].slice(1).map(v=>v.transcript)})}else p+=x[0].transcript}if(par)par({text:p})};
+  r.onerror=e=>{const w={'not-allowed':'not_granted','service-not-allowed':'not_granted','audio-capture':'failed',network:'network'}[e.error];if(w){want=false;if(st)st({state:'idle',reason:w})}};
+  r.onend=()=>{if(want){const again=()=>{try{r.start();return true}catch(e){return false}};if(again())return;setTimeout(()=>{if(want&&!again()&&st)st({state:'idle',reason:'failed'})},300);return}if(st)st({state:'idle',reason:'stopped'})}};
+ return {start(){want=true;mk();r.start();return Promise.resolve()},stop(){want=false;try{if(r)r.stop()}catch(e){}return Promise.resolve()},onFinal(f){fin=f},onPartial(f){par=f},onState(f){st=f}}}
+function wireDict(d){DICT=d;try{DICT.onFinal(({text,confidence,alts})=>handleText(text||'',confidence,alts));DICT.onPartial(({text})=>partialText(text||''));DICT.onState(({state,reason})=>{if(state==='idle')rcIdle(reason)})}catch(e){}const n=$('#rnoDict');if(n)n.hidden=true}
+function initWebSpeech(){const w=webSpeech();if(w)wireDict(w)}
+if('serviceWorker' in navigator){const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!reloaded){reloaded=true;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}))}
+
+'@
+$WS = $WS.Replace("`r`n", "`n")
+
+$rep = @(
+  @('<meta name="viewport" content="width=device-width, initial-scale=1">',
+    "<meta name=`"viewport`" content=`"width=device-width, initial-scale=1, viewport-fit=cover`">`n<link rel=`"manifest`" href=`"manifest.json`">`n<meta name=`"theme-color`" content=`"#35434f`">`n<meta name=`"apple-mobile-web-app-capable`" content=`"yes`">`n<meta name=`"mobile-web-app-capable`" content=`"yes`">`n<meta name=`"apple-mobile-web-app-status-bar-style`" content=`"black-translucent`">`n<meta name=`"apple-mobile-web-app-title`" content=`"أثر`">`n<link rel=`"apple-touch-icon`" href=`"icon-180.png`">`n<link rel=`"icon`" href=`"icon-192.png`">"),
+  @('.hdr{position:sticky;top:0;z-index:20;background:var(--bg)}',
+    ".hdr{position:sticky;top:0;z-index:20;background:var(--bg);padding-top:env(safe-area-inset-top)}`nmain{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}`n.sheet{padding-bottom:calc(28px + env(safe-area-inset-bottom))}"),
+  @('تنبيه صادق: التعرف يعتمد على خدمة عامة لتحويل الكلام إلى نص (من Claude)',
+    'تنبيه صادق: التعرف يعتمد على خدمة تحويل الكلام إلى نص الموجودة في متصفح جهازك'),
+  @('يُحفظ في متصفحك، ويُزامَن بشكل خاص مع حسابك في Claude عند تسجيل الدخول، ولا يراه غيرك.',
+    'يُحفظ على جهازك فقط، ولا يراه غيرك.'),
+  @('وضع الضيف — التقدم محفوظ في هذا المتصفح فقط',
+    'تقدمك محفوظ على هذا الجهاز'),
+  @('/* ===== البدء ===== */',
+    ("/* ===== التعرف على الصوت من المتصفح (نسخة الجوال) ===== */`n" + $WS + "`n/* ===== البدء ===== */")),
+  @('(async()=>{try{if(!window.claude||!window.claude.use)return;',
+    '(async()=>{try{if(!window.claude||!window.claude.use){initWebSpeech();return}'),
+  @('if(dict){DICT=dict;try{',
+    'if(!dict)initWebSpeech();if(dict){DICT=dict;try{'),
+  @("نسخة الويب التجريبية','Web preview')} 0.2",
+    "نسخة الجوال','Mobile')} 0.5")
+)
+foreach ($p in $rep) {
+  $a = $p[0]; $b = $p[1]
+  $n = ([regex]::Matches($s, [regex]::Escape($a))).Count
+  if ($n -ne 1) { throw "Expected exactly 1 match, found ${n}: $($a.Substring(0, [Math]::Min(50, $a.Length)))" }
+  $s = $s.Replace($a, $b)
+}
+
+# Account layer: sync.js + cloud.js are added only when a real Firebase config is supplied.
+$fb = $null
+if ($Firebase) {
+  $fb = [IO.File]::ReadAllText((Resolve-Path $Firebase).Path, $utf8) | ConvertFrom-Json
+  foreach ($k in 'apiKey', 'authDomain', 'projectId', 'appId') { if (-not $fb.$k) { throw "Firebase config: $k is missing" } }
+  if ($fb.private_key -or $fb.type -eq 'service_account') { throw 'This is a service account key. It must never enter the app.' }
+  $sync = [IO.File]::ReadAllText((Join-Path $Root 'web/sync.js'), $utf8) -replace "(?m)^if\(typeof module!=='undefined'.*$", ''
+  $cloud = [IO.File]::ReadAllText((Join-Path $Root 'web/cloud.js'), $utf8)
+  $slot = '/*FIREBASE_CONFIG*/null'
+  if (-not $cloud.Contains($slot)) { throw 'cloud.js config slot not found' }
+  $cloud = $cloud.Replace($slot, ($fb | ConvertTo-Json -Compress))
+  $s = $s.Replace('/* ===== البدء ===== */', ($sync + "`n" + $cloud + "`n/* ===== البدء ===== */").Replace("`r", ''))
+  $old = 'يُحفظ على جهازك فقط، ولا يراه غيرك.'
+  if (([regex]::Matches($s, [regex]::Escape($old))).Count -ne 1) { throw 'data usage text not found' }
+  $s = $s.Replace($old, 'يُحفظ على جهازك. وإذا سجّلت الدخول يُزامَن مع حسابك على خوادم Google Firebase، ولا يقرؤه مستخدم غيرك.')
+}
+
+# -Beta: a test build hosted under <site>/beta/. It shares the origin with production, so every storage key,
+# cache name and the app identity must differ, or the two versions would overwrite each other's data.
+if ($Beta) {
+  foreach ($k in "'athar.state", "'athar.intro", "'athar-audio'") {
+    if (-not $s.Contains($k)) { throw "storage key not found: $k" }
+    $s = $s.Replace($k, $k.Replace("'athar", "'athar-beta"))
+  }
+  # Data files and icons are byte-identical to production, so the test build reads them from the parent folder.
+  foreach ($f in 'quran.json', 'tafsir.json', 'hafs.json', 'adhkar.json') {
+    if (([regex]::Matches($s, [regex]::Escape("fetch('$f')"))).Count -lt 1) { throw "fetch not found: $f" }
+    $s = $s.Replace("fetch('$f')", "fetch('../$f')")
+  }
+  $s = $s.Replace('"icon-180.png"', '"../icon-180.png"').Replace('"icon-192.png"', '"../icon-192.png"').Replace("'icon-192.png'", "'../icon-192.png'").Replace('"icon-512.png"', '"../icon-512.png"')
+  if ($s -match "(localStorage|caches)\.\w+\('athar[.-](?!beta)") { throw 'beta build still uses a production storage key' }
+  foreach ($r in @(
+    @('<meta name="apple-mobile-web-app-title" content="أثر">', '<meta name="apple-mobile-web-app-title" content="أثر تجريبي"><meta name="robots" content="noindex">'),
+    @('<title>أثر', '<title>(تجريبي) أثر'),
+    @("نسخة الجوال','Mobile')} 0.5", "نسخة تجريبية v$CacheVersion','Test build v$CacheVersion')}"),
+    @("main{padding-bottom:calc(100px", ".hdr::before{content:`"نسخة تجريبية v$CacheVersion`";display:block;text-align:center;font-size:13px;padding:4px;background:var(--em);color:#1a1305}`nmain{padding-bottom:calc(100px"))) {
+    if (([regex]::Matches($s, [regex]::Escape($r[0]))).Count -ne 1) { throw "beta anchor: $($r[0])" }
+    $s = $s.Replace($r[0], $r[1])
+  }
+}
+
+# Content-Security-Policy: only the app's own inline script (by hash) may run. GitHub Pages cannot send
+# custom headers, so it is a <meta>. The hash is recomputed on every build.
+$m = [regex]::Matches($s, '(?s)<script>(.*?)</script>')
+if ($m.Count -ne 1 -or ([regex]::Matches($s, '<script')).Count -ne 1) { throw 'Expected exactly one inline <script>' }
+if ($s.Contains("`r")) { throw 'index.html must use LF line endings (the CSP hash depends on it)' }
+$sha = [Security.Cryptography.SHA256]::Create()
+$hash = [Convert]::ToBase64String($sha.ComputeHash($utf8.GetBytes($m[0].Groups[1].Value)))
+$csp = "default-src 'none'; script-src 'sha256-$hash'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data:; media-src blob: https://cdn.islamic.network; connect-src 'self' https://cdn.islamic.network; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
+if ($fb) {
+  $sc = "'self' https://apis.google.com"; $cn = ' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com'; $fr = "https://$($fb.authDomain)"
+  if ($fb.appCheckKey) { $sc += ' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/'; $cn += ' https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/'; $fr += ' https://www.google.com/recaptcha/' }
+  if ($fb.emulator) { $cn += ' http://127.0.0.1:9099 http://127.0.0.1:8080'; $fr += ' http://127.0.0.1:9099' }
+  $csp = $csp.Replace("script-src 'sha256-$hash'", "script-src 'sha256-$hash' $sc").Replace("connect-src 'self'", "connect-src 'self'$cn").Replace("img-src 'self' data:", "img-src 'self' data: https://lh3.googleusercontent.com") + "; frame-src $fr"
+}
+$cs = '<meta charset="utf-8">'
+if (([regex]::Matches($s, [regex]::Escape($cs))).Count -ne 1) { throw 'charset meta not found' }
+$s = $s.Replace($cs, "$cs`n<meta http-equiv=`"Content-Security-Policy`" content=`"$csp`">`n<meta name=`"referrer`" content=`"no-referrer`">")
+
+New-Item -ItemType Directory -Force $Out | Out-Null
+[IO.File]::WriteAllText((Join-Path $Out 'index.html'), $s, $utf8)
+if (-not $Beta) { foreach ($f in 'quran.json', 'tafsir.json', 'hafs.json', 'adhkar.json') { Copy-Item (Join-Path $Root "web/$f") (Join-Path $Out $f) -Force } }
+
+$swSrc = Join-Path $Root 'mobile/sw.js'
+$sw = if (Test-Path $swSrc) { [IO.File]::ReadAllText($swSrc, $utf8) } else { '' }
+$sw = [regex]::Replace($sw, "const C='athar-v\d+'", "const C='athar-v$CacheVersion'")
+if ($Beta) {
+  $sw = $sw.Replace("const C='athar-v", "const C='athar-beta-v").Replace('/^athar-v\d+$/', '/^athar-beta-v\d+$/')
+  foreach ($f in 'quran.json', 'tafsir.json', 'hafs.json', 'adhkar.json', 'icon-192.png', 'icon-180.png', 'icon-512.png') { $sw = $sw.Replace("'$f'", "'../$f'") }
+  $own = 'const own=q.url.startsWith(base),'
+  if (-not $sw.Contains($own)) { throw 'sw.js own check not found' }
+  $sw = $sw.Replace($own, 'const own=q.url.startsWith(base)||CORE.some(f=>f.startsWith("../")&&new URL(f,base).href===q.url),')
+  if (-not ($sw.Contains("const C='athar-beta-v") -and $sw.Contains('/^athar-beta-v\d+$/'))) { throw 'beta sw.js not isolated' }
+  $mf = [IO.File]::ReadAllText((Join-Path $Root 'mobile/manifest.json'), $utf8) | ConvertFrom-Json
+  $mf.name = 'أثر (تجريبي)'; $mf.short_name = 'أثر تجريبي'; $mf.id = '/athar/beta/'
+  foreach ($i in $mf.icons) { $i.src = '../' + $i.src }
+  [IO.File]::WriteAllText((Join-Path $Out 'manifest.json'), ($mf | ConvertTo-Json -Depth 5), $utf8)
+}
+[IO.File]::WriteAllText((Join-Path $Out 'sw.js'), $sw, $utf8)
+# Policy pages (no scripts). The contact line comes from -Contact; without it they point to the public GitHub issues page.
+$issues = 'https://github.com/eyad0566991978-ops/athar/issues'
+if ($Contact -and $Contact -notmatch '^[^@\s<>"]+@[^@\s<>"]+\.[a-z]+$') { throw 'Contact must be an email address' }
+$line = if ($Contact) { "<a href=`"mailto:$Contact`">$Contact</a>" } else { "<a href=`"$issues`">صفحة الملاحظات على GitHub</a> (صفحة عامة يراها الجميع، فلا تكتب فيها معلومات شخصية)" }
+foreach ($f in 'privacy.html', 'terms.html', 'support.html', 'delete-account.html') {
+  $h = [IO.File]::ReadAllText((Join-Path $Root "web/pages/$f"), $utf8).Replace("`r", '')
+  [IO.File]::WriteAllText((Join-Path $Out $f), $h.Replace('{{CONTACT}}', $line), $utf8)
+}
+"built mobile $($s.Length) chars, cache athar-v$CacheVersion -> $Out"
