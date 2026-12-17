@@ -1,0 +1,41 @@
+/* اختبار firestore.rules على محاكي Firestore الرسمي */
+import test,{before,after,beforeEach} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {initializeTestEnvironment,assertFails as no,assertSucceeds as ok} from '@firebase/rules-unit-testing';
+import firebase from 'firebase/compat/app';
+import 'firebase/compat/firestore';
+const require=createRequire(import.meta.url),eng=require('../web/sync.js'),{syncCases}=require('./sync-cases.js');
+let env;const stamp=()=>firebase.firestore.FieldValue.serverTimestamp();
+const G={firebase:{sign_in_provider:'google.com'}},as=u=>env.authenticatedContext(u,{...G,email:u+'@example.com'}).firestore(),anon=()=>env.unauthenticatedContext().firestore();
+before(async()=>{env=await initializeTestEnvironment({projectId:'demo-athar',firestore:{rules:readFileSync('firebase/firestore.rules','utf8'),host:'127.0.0.1',port:8080}})});
+after(()=>env.cleanup());beforeEach(()=>env.clearFirestore());
+const rec=(d,x={})=>({d,del:false,at:Date.now(),c:stamp(),u:stamp(),...x}),U=(db,u,c,i)=>db.collection('users').doc(u).collection(c).doc(i);
+const prof=(u,x={})=>({name:'n',email:u+'@example.com',photo:'',createdAt:stamp(),lastLogin:stamp(),...x});
+test('profile: owner only, email must match the token',async()=>{const a=as('a'),r=a.collection('users').doc('a');await ok(r.set(prof('a')));await ok(r.get());
+ await no(as('b').collection('users').doc('a').get());await no(anon().collection('users').doc('a').get());await no(as('b').collection('users').doc('a').set(prof('b')));await no(as('b').collection('users').doc('a').delete());
+ await no(r.set(prof('a',{email:'x@example.com'})));await no(r.set(prof('a',{admin:true})));await no(r.set(prof('a')));
+ const c=(await r.get()).data().createdAt;await ok(r.set(prof('a',{createdAt:c})));await no(a.collection('users').get())});
+test('password or anonymous sign-in is refused',async()=>{for(const p of['password','anonymous']){const d=env.authenticatedContext('a',{firebase:{sign_in_provider:p},email:'a@example.com'}).firestore();await no(d.collection('users').doc('a').set(prof('a')));await no(U(d,'a','bookmarks','1-1').set(rec({s:1,a:1})))}});
+test('every private collection is closed to others',async()=>{for(const c of[...eng.COLLS,'consents','entitlements']){await env.withSecurityRulesDisabled(x=>U(x.firestore(),'a',c,'x').set({d:{},u:1}));for(const d of[as('b'),anon()]){await no(U(d,'a',c,'x').get());await no(d.collection('users').doc('a').collection(c).get());await no(U(d,'a',c,'x').set(rec({})));await no(U(d,'a',c,'x').delete())}await ok(U(as('a'),'a',c,'x').get())}});
+test('record envelope is checked',async()=>{const r=U(as('a'),'a','bookmarks','2-5'),d={s:2,a:5};await no(r.set(rec(d,{u:new Date()})));await no(r.set(rec(d,{c:new Date(0)})));await no(r.set(rec(d,{extra:1})));await no(r.set(rec(d,{del:true})));await ok(r.set(rec(d)));await no(r.set(rec(d)));const c=(await r.get()).data().c;await ok(r.set(rec({},{c,del:true})))});
+test('bad data is refused in each collection',async()=>{const a=as('a');const bad={bookmarks:['2-5',{s:2,a:6}],progress:['115',{r:[],l:[],mem:[],rev:0}],mistakes:['0',{m:{}}],badges:['s1',{t:'x'}],memlog:['9-112',{ts:9,s:115,n:1,pages:1}],worship:['2026-12-17',{p:[1],x:[],a:{}}],settings:['hack',{}],goals:['g1',{id:'g2',status:'active',created:1}],sessions:['s1',{id:'s1',type:'cheat',start:1,end:2,dur:1}]};for(const c in bad)await no(U(a,'a',c,bad[c][0]).set(rec(bad[c][1])));await no(U(a,'a','sessions','s1').set(rec({id:'s1',type:'read',start:1,end:2,dur:1e12})));await no(U(a,'a','settings','groups').set(rec({ids:Array(31).fill('x')})));await no(a.collection('other').doc('x').set({a:1}));await no(U(a,'a','unknown','x').set(rec({})))});
+test('subscriptions cannot be granted by the client',async()=>{await no(U(as('a'),'a','entitlements','pro').set({active:true}));await no(U(as('a'),'a','entitlements','pro').delete())});
+test('consent is written once and dated by the server',async()=>{const r=U(as('a'),'a','consents','2026-12-17');await no(r.set({terms:true,privacy:false,at:stamp()}));await no(r.set({terms:true,privacy:true,at:new Date(0)}));await ok(r.set({terms:true,privacy:true,at:stamp()}));await no(r.set({terms:true,privacy:true,at:stamp()}))});
+/* المجموعات */
+const TK='abcdefghij0123456789',M='1448-07',now=()=>Date.now();
+const gd=(o,x={})=>({name:'م',emoji:'x',about:'و',public:true,owner:o,created:now(),token:TK,...x}),mem=(role,x={})=>({name:'n',photo:'',role,joined:now(),token:TK,...x});
+const gr=d=>d.collection('groups').doc('g1'),mon=d=>gr(d).collection('months').doc(M),con=(d,u)=>mon(d).collection('contrib').doc(u),row=d=>d.collection('board').doc(M).collection('rows').doc('g1');
+const make=(d,o,x)=>{const b=d.batch();b.set(gr(d),gd(o,x));b.set(gr(d).collection('members').doc(o),mem('owner'));b.set(d.collection('invites').doc(TK),{gid:'g1',name:'م',emoji:'x',about:'و'});return b.commit()};
+const join=(d,u,x)=>gr(d).collection('members').doc(u).set(mem('member',x));
+const push=(d,u,mine,total,pub=true)=>{const at=now(),b=d.batch();if(mine)b.set(con(d,u),{...mine,at});else b.delete(con(d,u));b.set(mon(d),{...total,at});if(pub)b.set(row(d),{name:'م',emoji:'x',...total,at});return b.commit()};
+test('group: create, join by token, outsiders see nothing',async()=>{const a=as('a'),b=as('b'),c=as('c');await no(make(a,'b'));await ok(make(a,'a'));await no(gr(b).get());await no(gr(b).collection('members').get());await ok(b.collection('invites').doc(TK).get());await no(b.collection('invites').get());
+ await no(join(b,'b',{token:'zzzzzzzzzzzzzzzzzzzz'}));await no(join(b,'c'));await no(gr(b).collection('members').doc('b').set(mem('owner')));await ok(join(b,'b'));await ok(gr(b).get());await ok(gr(b).collection('members').get());await no(gr(c).get());await no(gr(anon()).get())});
+test('group: member cannot act as owner',async()=>{const a=as('a'),b=as('b');await make(a,'a');await join(b,'b');await no(gr(b).set(gd('b')));await no(gr(b).delete());await no(gr(b).collection('updates').doc('u').set({text:'x',at:now(),by:'b'}));await no(gr(b).collection('members').doc('a').delete());await ok(gr(a).collection('updates').doc('u').set({text:'x',at:now(),by:'a'}));await ok(gr(b).collection('updates').doc('u').get());await no(b.collection('invites').doc(TK).delete());await ok(gr(a).collection('members').doc('b').delete());await no(gr(b).get())});
+test('leaderboard: totals must match own contribution',async()=>{const a=as('a'),b=as('b');await make(a,'a');await join(b,'b');await ok(push(a,'a',{sec:100,kh:0},{sec:100,kh:0}));await ok(push(b,'b',{sec:50,kh:1},{sec:150,kh:1}));
+ await no(push(b,'b',{sec:60,kh:1},{sec:9999,kh:1}));await no(push(b,'b',{sec:10,kh:1},{sec:110,kh:1}));await no(push(b,'b',{sec:3e6,kh:1},{sec:3000100,kh:1}));await no(con(b,'a').set({sec:1,kh:0,at:now()}));await no(row(b).set({name:'م',emoji:'x',sec:1e6,kh:0,at:now()}));await no(push(as('c'),'c',{sec:1,kh:0},{sec:151,kh:1}));await ok(as('c').collection('board').doc(M).collection('rows').get());await no(anon().collection('board').doc(M).collection('rows').get())});
+test('leaving removes own numbers only with a matching total',async()=>{const a=as('a'),b=as('b');await make(a,'a');await join(b,'b');await push(a,'a',{sec:100,kh:0},{sec:100,kh:0});await push(b,'b',{sec:50,kh:0},{sec:150,kh:0});await no(con(b,'b').delete());await no(push(b,'b',null,{sec:0,kh:0}));await no(con(b,'a').delete());await ok(push(b,'b',null,{sec:100,kh:0}));await ok(gr(b).collection('members').doc('b').delete())});
+test('private group never reaches the board',async()=>{const a=as('a');await make(a,'a',{public:false});await no(push(a,'a',{sec:1,kh:0},{sec:1,kh:0}));await ok(push(a,'a',{sec:1,kh:0},{sec:1,kh:0},false))});
+/* محرك المزامنة نفسه على المحاكي وتحت القواعد */
+test('sync engine under the real rules',async t=>{const C=syncCases(eng,()=>({db:as,stamp,ts:n=>firebase.firestore.Timestamp.fromMillis(Math.max(0,n)),now:Date.now}));
+ for(const k in C)await t.test(k,async t2=>{await env.clearFirestore();if(await C[k]()==='skip')t2.skip()})});
