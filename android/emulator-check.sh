@@ -31,5 +31,6 @@ if grep -q "Process: $PKG" android-check/crash.txt; then
   exit 1
 fi
 if grep -q "ANR in $PKG" android-check/logcat.txt; then echo "::error title=APP - android::the app stopped responding (ANR)"; exit 1; fi
+if grep -q "launcher" android-check/resumed.txt; then echo "::error title=APP - android::the app closed itself; the home screen is in front"; exit 1; fi
 stage "done"
 echo "::notice title=android install::$PKG installed and opened on an Android 14 emulator without a crash"
