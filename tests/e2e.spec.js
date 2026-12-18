@@ -1,9 +1,9 @@
 /* التطبيق الحقيقي + مكتبات Firebase الحقيقية + المحاكي الرسمي */
 const{test,expect}=require('@playwright/test');
 const watch=p=>{const e=[];p.on('pageerror',x=>e.push('pageerror '+x.message));p.on('console',m=>{if(m.type()==='error'&&!/cdn\.islamic\.network|fonts\.g|net::ERR/.test(m.text()+(m.location().url||'')))e.push(m.text())});return e};
-const ready=p=>expect(p.locator('#view')).toContainText(/\S/,{timeout:30000});
+/* الصفحة جاهزة إذا ظهر فيها أي عنصر. (صفحة البحث تبدأ بخانة بحث فارغة بلا نص، فلا نشترط وجود نص) */
+const ready=p=>expect(p.locator('#view > *').first()).toBeVisible({timeout:30000});
 const state=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('athar.state')||'{}'));
-/* نافذة الدخول في محاكي Auth: حساب جديد أو حساب سابق */
 /* نافذة Google في محاكي Auth (عند حذف الحساب): نختار الحساب بالبريد، وإن لم يظهر نضيفه */
 async function popup(page,click,who){const[w]=await Promise.all([page.waitForEvent('popup'),click()]);await w.waitForLoadState();const mail=who+'@example.com',acc=w.getByText(mail).first();if(await acc.isVisible({timeout:8000}).catch(()=>false))await acc.click();else{await w.locator('#add-account-button').click();await w.locator('#email-input').fill(mail);await w.locator('#display-name-input').fill(who);await w.locator('#sign-in').click()}}
 /* الدخول: المحاكي الرسمي يقبل هوية Google تجريبية بلا نافذة، فنختبر التطبيق نفسه لا شكل نافذة المحاكي */
