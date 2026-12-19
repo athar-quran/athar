@@ -1,0 +1,146 @@
+"""Transcribe every benchmark clip with one model and time it. Usage: run_model.py <model> <data_dir> <out_dir>
+Writes <out_dir>/<model>.jsonl (one line per clip) and <out_dir>/<model>.meta.json (load time, latency, versions)."""
+import json
+import platform
+import statistics
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+SR = 16000
+# whisper-large is slow on a CPU runner: it gets a fixed subset (first N clips of every group/sub, by id)
+CAP = {"whisper-large-v3-turbo": 25}
+
+
+def load(name):
+    try:
+        import torch
+        torch.set_num_threads(4)
+    except ImportError:
+        pass
+    if name == "quran-asr-small":
+        import sherpa_onnx
+        from huggingface_hub import snapshot_download
+        d = snapshot_download("Abdou/quran-asr-small", allow_patterns=["model.int8.onnx", "tokens.txt"])
+        rec = sherpa_onnx.OfflineRecognizer.from_zipformer_ctc(model=f"{d}/model.int8.onnx", tokens=f"{d}/tokens.txt", num_threads=4)
+
+        def f(x):
+            s = rec.create_stream()
+            s.accept_waveform(SR, x)
+            rec.decode_stream(s)
+            return s.result.text.replace("▁", " ")
+        return f
+    if name == "nvidia-fastconformer-ar":
+        import nemo.collections.asr as nemo_asr
+        m = nemo_asr.models.EncDecHybridRNNTCTCBPEModel.from_pretrained(model_name="nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0")
+        m.eval()
+        tmp = Path(tempfile.mkdtemp())
+
+        def f(x):
+            p = tmp / "x.wav"
+            sf.write(p, x, SR)
+            o = m.transcribe([str(p)], batch_size=1, verbose=False)
+            if isinstance(o, tuple):
+                o = o[0]
+            o = o[0]
+            return getattr(o, "text", o)
+        return f
+    if name == "quran-fastconformer-ctc":
+        from huggingface_hub import snapshot_download
+        d = snapshot_download("mrmuminov/quran-fastconformer-ctc-ar",
+                              allow_patterns=["config.yaml", "model.safetensors", "vocab.json", "code/quranic/*"])
+        sys.path.insert(0, f"{d}/code")
+        from quranic.model import CharCtc
+        from quranic.vocab import Vocab
+        model = CharCtc.from_release(d, "cpu")
+        vocab = Vocab.load(Path(d) / "vocab.json")
+
+        def f(x):
+            with torch.inference_mode():
+                w = torch.from_numpy(x).unsqueeze(0)
+                lp, ol = model(w, torch.tensor([w.shape[1]]))
+                ids = lp[0, : int(ol[0])].argmax(-1).tolist()
+            return vocab.decode_ctc(ids)
+        return f
+    if name in ("whisper-base-ar-quran", "whisper-large-v3-turbo"):
+        from transformers import pipeline
+        mid = {"whisper-base-ar-quran": "tarteel-ai/whisper-base-ar-quran", "whisper-large-v3-turbo": "openai/whisper-large-v3-turbo"}[name]
+        p = pipeline("automatic-speech-recognition", model=mid, device="cpu", torch_dtype=torch.float32)
+        state = {"kw": {"language": "ar", "task": "transcribe"}}
+
+        def f(x):
+            try:
+                return p({"raw": x, "sampling_rate": SR}, chunk_length_s=30, generate_kwargs=state["kw"])["text"]
+            except Exception:
+                if not state["kw"]:
+                    raise
+                state["kw"] = {}  # old checkpoints without language tokens in their generation config
+                return f(x)
+        return f
+    raise SystemExit(f"unknown model {name}")
+
+
+def main():
+    name, data, outd = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+    outd.mkdir(parents=True, exist_ok=True)
+    man = [json.loads(l) for l in open(data / "manifest.jsonl", encoding="utf-8")]
+    if name in CAP:
+        seen, keep = {}, []
+        for m in sorted(man, key=lambda m: m["id"]):
+            k = (m["group"], m["sub"])
+            seen[k] = seen.get(k, 0) + 1
+            if seen[k] <= CAP[name]:
+                keep.append(m)
+        man = keep
+    t0 = time.time()
+    f = load(name)
+    load_s = time.time() - t0
+    f(np.zeros(SR, dtype=np.float32))  # warm-up
+    audio_s = proc_s = 0.0
+    failed = 0
+    with open(outd / f"{name}.jsonl", "w", encoding="utf-8") as o:
+        for n, m in enumerate(man):
+            x, sr = sf.read(data / "clips" / f"{m['id']}.wav", dtype="float32")
+            t = time.perf_counter()
+            try:
+                hyp = f(x)
+            except Exception as e:
+                hyp, failed = None, failed + 1
+                print(f"clip {m['id']} failed: {type(e).__name__}")
+            dt = time.perf_counter() - t
+            audio_s += len(x) / SR
+            proc_s += dt
+            o.write(json.dumps({"id": m["id"], "hyp": hyp, "sec": round(dt, 4)}, ensure_ascii=False) + "\n")
+            if n % 100 == 0:
+                print(f"{name}: {n}/{len(man)} clips")
+    # latency: time to decode the last 2, 5 and 10 seconds of audio (what a server re-decodes during reading)
+    lat = {}
+    longs = [m for m in man if m["group"] == "clean" and m["dur"] >= 10][:8]
+    for win in (2, 5, 10):
+        ts = []
+        for m in longs:
+            x, _ = sf.read(data / "clips" / f"{m['id']}.wav", dtype="float32")
+            seg = x[: win * SR]
+            for _ in range(3):
+                t = time.perf_counter()
+                f(seg)
+                ts.append(time.perf_counter() - t)
+        lat[f"{win}s"] = round(statistics.median(ts) * 1000) if ts else None
+    try:
+        import torch
+        threads = torch.get_num_threads()
+    except ImportError:
+        threads = 4
+    meta = {"model": name, "clips": len(man), "failed": failed, "load_s": round(load_s, 1), "audio_s": round(audio_s, 1),
+            "proc_s": round(proc_s, 1), "rtf": round(proc_s / max(audio_s, 1e-9), 4), "decode_ms": lat,
+            "cpu": platform.processor() or platform.machine(), "threads": threads, "python": platform.python_version()}
+    (outd / f"{name}.meta.json").write_text(json.dumps(meta, indent=1))
+    print(json.dumps(meta))
+
+
+if __name__ == "__main__":
+    main()
