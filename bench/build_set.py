@@ -354,6 +354,11 @@ def learners(out, quran, canon, save, rng):
     except Exception as e:  # dataset unavailable: the report will say so
         print(f"::warning::learner dataset not loaded: {type(e).__name__}")
         return
+    by_text = {}
+    for (s0, a0), toks0 in quran.items():
+        if a0 == 1 and s0 not in (1, 9):
+            toks0 = toks0[BASMALA_TOKENS:]
+        by_text.setdefault(" ".join(canon.words(toks0)), []).append((s0, a0))
     want = {"correct": 150, "in_correct": 100}
     got = {"correct": 0, "in_correct": 0}
     order = rng.permutation(len(rows))
@@ -368,11 +373,12 @@ def learners(out, quran, canon, save, rng):
         lab = r.get("final_label")
         if lab not in want or got[lab] >= want[lab]:
             continue
-        try:
-            s, a = int(str(r["Surah"]).strip()), int(str(r["Aya"]).strip())
-        except (TypeError, ValueError):
+        # the dataset's "Aya" field is the verse text: find its number by exact word match with our own mushaf text
+        hits = by_text.get(" ".join(canon.words(str(r.get("Aya") or ""))))
+        if not hits:
             bad += 1
             continue
+        s, a = hits[0]
         if (s, a) not in quran:
             why["not in quran"] += 1
             continue
@@ -398,7 +404,7 @@ def learners(out, quran, canon, save, rng):
             continue
         got[lab] += 1
         save(f"learner_{lab}_{got[lab]:03d}", x, "learner", lab, "learner", s, a, ref if lab == "correct" else None, ref, [])
-    print(f"learner clips: {got} (rows read {len(rows)}, unparsed surah/ayah {bad}, skipped {dict(why)})")
+    print(f"learner clips: {got} (rows read {len(rows)}, text not matched to an ayah {bad}, skipped {dict(why)})")
 
 
 if __name__ == "__main__":

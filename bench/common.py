@@ -16,7 +16,7 @@ BASMALA_TOKENS = 4  # first 4 tokens of ayah 1 in every surah except 1 and 9
 
 def _base(w):
     w = unicodedata.normalize("NFC", w)
-    for a, b in (("ٱ", "ا"), ("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ى", "ي"), ("ة", "ه"), ("ؤ", "و"), ("ئ", "ي")):
+    for a, b in (("ٱ", "ا"), ("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ى", "ي"), ("ة", "ه"), ("ؤ", "و"), ("ئ", "ي"), ("ی", "ي"), ("ک", "ك"), ("ہ", "ه")):
         w = w.replace(a, b)
     return w
 
