@@ -43,6 +43,16 @@ test('recitation: moving to another surah is pointed out, not counted',async({pa
  await sayF(page,'تبارك الذي بيده الملك وهو على كل شيء قدير');await expect(page.locator('.rcq .w.ok')).toHaveCount(9);
  await sayF(page,'الحمد لله رب العالمين الرحمن الرحيم مالك يوم الدين');await expect(page.locator('#rmsg')).toContainText('انتقلت إلى');await expect(page.locator('#rmsg')).toContainText('آية ٢');
  await expect(page.locator('.rcq .w.bad')).toHaveCount(0);expect(e).toEqual([])});
+test('recitation: stop button, red recording pill and listening states',async({page})=>{const e=watch(page);await fakeMic(page);await startRec(page,'r67-1-5');
+ const mic=page.locator('#rmic'),pill=page.locator('#rtime'),st=page.locator('#rstate');
+ await expect(mic).toHaveAttribute('aria-pressed','true');await expect(mic.locator('svg rect')).toHaveCount(1);await expect(pill).toHaveClass(/\bon\b/);await expect(page.locator('#rtl')).toHaveText('يستمع');
+ await page.evaluate(()=>{const x=[{transcript:'تبارك الذي بيده',confidence:.9}];x.isFinal=false;window.__r.onresult({resultIndex:0,results:[x]})});
+ await expect(st).toHaveText('أسمعك…');await expect(st).toHaveText('أتحقق من الكلمات…');
+ await sayF(page,'تبارك الذي بيده الملك');await expect(st).toContainText('أستمع إليك');await expect(page.locator('.rcq .w.ok')).toHaveCount(4);
+ await mic.click();await expect(mic).toHaveAttribute('aria-pressed','false');await expect(pill).toHaveClass(/\boff\b/);await expect(page.locator('#rtl')).toHaveText('متوقف');await expect(st).toContainText('اضغط الميكروفون لتكمل');
+ const t=await pill.locator('b').textContent();await page.waitForTimeout(1500);await expect(pill.locator('b')).toHaveText(t);
+ await mic.click();if(await page.locator('#vOk').isVisible())await page.locator('#vOk').click();await expect(mic).toHaveAttribute('aria-pressed','true');
+ await sayF(page,'وهو على كل شيء قدير');await expect(page.locator('.rcq .w.ok')).toHaveCount(9);expect(e).toEqual([])});
 /* ===== المصحف: كل الصفحات، النص، الترتيب، ألوان التجويد ===== */
 const tjReady=p=>expect(p.locator('#view .qa .tw').first()).toBeAttached({timeout:30000});
 test('all 604 Mushaf pages: ayah order, source text and every tajweed colour',async({page})=>{const e=watch(page);await page.goto('/#p1');await ready(page);await tjReady(page);
