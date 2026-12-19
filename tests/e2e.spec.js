@@ -27,6 +27,22 @@ test('recite from anywhere finds the surah and follows',async({page})=>{const e=
   return{inOk:inOk>0,ok:getComputedStyle(document.querySelector('.rcq .w.ok')).color,ink:getComputedStyle(document.querySelector('.rcq')).color,split:[...document.querySelectorAll('.rcq .w *')].some(x=>!x.classList.contains('tw')||x.childNodes.length!==1)}});
  await expect.poll(async()=>{const c=await colors();return[c.inOk,c.ok===c.ink,c.split]}).toEqual([true,true,false]);
  await page.locator('#rEnd').click();const st=await state(page),s=st.sessions[st.sessions.length-1];expect([s.s,s.from,s.okN]).toEqual([67,2,11]);expect(e).toEqual([])});
+/* أخطاء الحفظ الجديدة: تقديم وتأخير، كلمة زائدة، آخر كلمة مسموعة، والانتقال لموضع آخر. كلام مكتوب بدل الميكروفون: يفحص المنطق لا التعرف على الصوت */
+const fakeMic=async page=>{await page.addInitScript(()=>{window.__n=0;window.SpeechRecognition=window.webkitSpeechRecognition=class{start(){window.__n++;window.__r=this}stop(){}}})};
+const sayF=(page,t)=>page.evaluate(t=>{const x=[{transcript:t,confidence:.9}];x.isFinal=true;window.__r.onresult({resultIndex:0,results:[x]})},t);
+const startRec=async(page,h)=>{await page.goto('/#p1');await ready(page);await page.goto('/#'+h);await page.locator('#rmic').click();await page.locator('#vOk').click();await expect.poll(()=>page.evaluate(()=>window.__n)).toBe(1);await page.waitForTimeout(1500)};
+test('recitation: swapped words, extra word, last heard word',async({page})=>{const e=watch(page);await fakeMic(page);await startRec(page,'r1-1-7');
+ await sayF(page,'بسم الله الرحمن الرحيم');await expect(page.locator('.rcq .w.ok')).toHaveCount(4);await expect(page.locator('.rcq .w.lh')).toHaveCount(1);
+ await sayF(page,'الحمد رب لله العالمين');await expect(page.locator('#rmsg')).toContainText('قدّمت وأخّرت');await expect(page.locator('.rcq .w.bad')).toHaveCount(2);
+ await sayF(page,'لله رب العالمين');await expect(page.locator('.rcq .w.bad')).toHaveCount(0);
+ await sayF(page,'الرحمن الرحيم مالك يوم كثيرا الدين');await expect(page.locator('#rmsg')).toContainText('كلمة زائدة');await expect(page.locator('.rcq .w.xg')).toHaveCount(1);
+ /* كلمة ليست من القرآن (تردد) وتكرار صحيح: لا خطأ */
+ await sayF(page,'اياك نعبد يعني واياك نستعين اهدنا الصراط المستقيم اهدنا الصراط المستقيم');await expect(page.locator('.rcq .w.xg')).toHaveCount(1);
+ await page.locator('#rEnd').click();const st=await state(page),s=st.sessions[st.sessions.length-1];expect(s.mistakes.map(m=>m.kind)).toEqual(['order','extra']);expect(e).toEqual([])});
+test('recitation: moving to another surah is pointed out, not counted',async({page})=>{const e=watch(page);await fakeMic(page);await startRec(page,'r67-1-5');
+ await sayF(page,'تبارك الذي بيده الملك وهو على كل شيء قدير');await expect(page.locator('.rcq .w.ok')).toHaveCount(9);
+ await sayF(page,'الحمد لله رب العالمين الرحمن الرحيم مالك يوم الدين');await expect(page.locator('#rmsg')).toContainText('انتقلت إلى');await expect(page.locator('#rmsg')).toContainText('آية ٢');
+ await expect(page.locator('.rcq .w.bad')).toHaveCount(0);expect(e).toEqual([])});
 /* ===== المصحف: كل الصفحات، النص، الترتيب، ألوان التجويد ===== */
 const tjReady=p=>expect(p.locator('#view .qa .tw').first()).toBeAttached({timeout:30000});
 test('all 604 Mushaf pages: ayah order, source text and every tajweed colour',async({page})=>{const e=watch(page);await page.goto('/#p1');await ready(page);await tjReady(page);
