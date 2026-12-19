@@ -14,6 +14,8 @@ test('works offline after first visit',async({page,context})=>{await page.goto('
 test('voice consent comes before the microphone',async({page})=>{await page.addInitScript(()=>{window.__n=0;window.SpeechRecognition=window.webkitSpeechRecognition=class{start(){window.__n++}stop(){}}});await page.goto('/#recite');await page.locator('#rgo').click();await page.locator('#rmic').click();await expect(page.locator('#vOk')).toBeVisible();expect(await page.evaluate(()=>window.__n)).toBe(0);await page.locator('#vNo').click();expect(await page.evaluate(()=>window.__n)).toBe(0);await page.locator('#rmic').click();await page.locator('#vOk').click();await expect.poll(()=>page.evaluate(()=>window.__n)).toBe(1)});
 test('recite from anywhere finds the surah and follows',async({page})=>{const e=watch(page);await page.addInitScript(()=>{window.__n=0;window.SpeechRecognition=window.webkitSpeechRecognition=class{start(){window.__n++;window.__r=this}stop(){}}});
  const say=(t,fin)=>page.evaluate(([t,fin])=>{const x=[{transcript:t,confidence:.9}];x.isFinal=fin;window.__r.onresult({resultIndex:0,results:[x]})},[t,fin]);
+ /* ننتظر ألوان التجويد قبل التسميع، لأن فحص الألوان تحت بحاجتها */
+ await page.goto('/#p1');await ready(page);await expect(page.locator('#view .qa .tj').first()).toBeAttached({timeout:30000});
  await page.goto('/#recite');await page.locator('#rauto').click();await page.locator('#vOk').click();await expect(page.locator('#dSt')).toBeVisible();await expect.poll(()=>page.evaluate(()=>window.__n)).toBe(1);
  /* نص عادي بلا تشكيل كما يكتبه محرك الصوت، من وسط سورة الملك */
  await say('الذي خلق الموت والحياة ليبلوكم ايكم احسن عملا',false);await expect(page.locator('#rcp')).toBeVisible({timeout:10000});await expect(page).toHaveURL(/#p562/);
