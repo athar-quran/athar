@@ -8,10 +8,25 @@ from pathlib import Path
 from rapidfuzz.distance import Levenshtein
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import ERROR_KINDS, Canon, Locator, detect, load_quran, read_jsonl, strip_openers, wer_counts  # noqa: E402
+from common import ERROR_KINDS, Canon, Locator, align, detect, load_quran, read_jsonl, strip_openers, wer_counts  # noqa: E402
 
 TYPE_OK = {"wrong_word": {"wrong_word"}, "skip_word": {"skip_word"}, "reorder": {"reorder"},
            "skip_ayah": {"skip_span"}, "forgot_end": {"stopped_early"}}
+
+
+def close(a, b):
+    return a in b or b in a or Levenshtein.distance(a, b) <= 1
+
+
+def split_sure(ref, hyp, errs):
+    """The design's 'uncertain' verdict: a wrong word that is nearly the expected word (one contains the other,
+    or one letter apart) or an extra fragment of 1-2 letters is 'say it again', not 'error'. Nothing is accepted
+    silently: the app asks the user to repeat, and the same result three times becomes an error."""
+    ops = align(ref, hyp)
+    near_sub = {i for k, i, j in ops if k == "sub" and close(ref[i], hyp[j])}
+    frag_ins = {i for k, i, j in ops if k == "ins" and len(hyp[j]) <= 2}
+    sure = [(k, i) for k, i in errs if not ((k == "wrong_word" and i in near_sub) or (k == "extra_word" and i in frag_ins))]
+    return sure, [e for e in errs if e not in sure]
 
 
 def pct(a, b):
@@ -83,6 +98,7 @@ def main():
             # 2) memorisation verdicts against the intended passage
             ev = detect(intended, hyp)
             errs = [(k, i) for k, i in ev if k in ERROR_KINDS]
+            sure, unsure = split_sure(intended, hyp, errs)
             if g == "learner":
                 ls = learner_stats[sub]
                 ls[0] += len(hyp)
@@ -96,9 +112,15 @@ def main():
                 acc[("false_alarm_clip", key)][1] += 1
                 acc[("false_alarm_word", key)][0] += len(errs)
                 acc[("false_alarm_word", key)][1] += len(intended)
+                acc[("sure_alarm_clip", key)][0] += 1 if sure else 0
+                acc[("sure_alarm_clip", key)][1] += 1
+                acc[("ask_again_clip", key)][0] += 1 if (unsure and not sure) else 0
+                acc[("ask_again_clip", key)][1] += 1
             if g == "learner" and sub == "in_correct":
                 acc[("learner_flagged", "in_correct")][0] += 1 if errs else 0
                 acc[("learner_flagged", "in_correct")][1] += 1
+                acc[("learner_flagged_sure", "in_correct")][0] += 1 if sure else 0
+                acc[("learner_flagged_sure", "in_correct")][1] += 1
             if g == "mistake" and sub not in ("hesitation", "repeat"):
                 t = m["errs"][0]
                 pos, span = t["pos"], t.get("len", 1)
@@ -115,6 +137,10 @@ def main():
                 acc[("type_ok", sub)][1] += 1
                 acc[("extra_alarm", sub)][0] += 1 if far else 0
                 acc[("extra_alarm", sub)][1] += 1
+                acc[("detect_sure", sub)][0] += 1 if any(x in sure for x in near) else 0
+                acc[("detect_sure", sub)][1] += 1
+                acc[("extra_alarm_sure", sub)][0] += 1 if any(x in sure for x in far) else 0
+                acc[("extra_alarm_sure", sub)][1] += 1
                 if not found and len(examples) < 12:
                     examples.append({"id": r["id"], "type": sub, "heard": " ".join(hyp)[:200]})
             if sub == "repeat":
@@ -123,6 +149,10 @@ def main():
                 acc[("repeat_seen", "repeat")][1] += 1
                 acc[("false_alarm_clip", "repeat")][0] += 1 if errs else 0
                 acc[("false_alarm_clip", "repeat")][1] += 1
+                acc[("sure_alarm_clip", "repeat")][0] += 1 if sure else 0
+                acc[("sure_alarm_clip", "repeat")][1] += 1
+                acc[("ask_again_clip", "repeat")][0] += 1 if (unsure and not sure) else 0
+                acc[("ask_again_clip", "repeat")][1] += 1
             # 3) finding the surah and ayah from the first K heard words
             if g in ("clean", "noise", "midstart") or (g == "learner" and sub == "correct"):
                 lg = "learner" if g == "learner" else ("noise" if g == "noise" else "studio")
