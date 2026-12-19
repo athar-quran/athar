@@ -119,10 +119,13 @@ $s = $s.Replace($cs, "$cs`n<meta http-equiv=`"Content-Security-Policy`" content=
 New-Item -ItemType Directory -Force $Out | Out-Null
 [IO.File]::WriteAllText((Join-Path $Out 'index.html'), $s, $utf8)
 if (-not $Beta) { foreach ($f in 'quran.json', 'tafsir.json', 'hafs.json', 'adhkar.json') { Copy-Item (Join-Path $Root "web/$f") (Join-Path $Out $f) -Force } }
+# Tajweed colours (tools/convert_tajweed.ps1). New since v20, so the test build keeps its own copy instead of reading the parent folder.
+Copy-Item (Join-Path $Root 'web/tajweed.json') (Join-Path $Out 'tajweed.json') -Force
 
 $swSrc = Join-Path $Root 'mobile/sw.js'
 $sw = if (Test-Path $swSrc) { [IO.File]::ReadAllText($swSrc, $utf8) } else { '' }
 $sw = [regex]::Replace($sw, "const C='athar-v\d+'", "const C='athar-v$CacheVersion'")
+if (-not $sw.Contains("'tajweed.json'")) { if (-not $sw.Contains("'adhkar.json',")) { throw 'sw.js CORE list not found' }; $sw = $sw.Replace("'adhkar.json',", "'adhkar.json','tajweed.json',") }
 if ($Beta) {
   $sw = $sw.Replace("const C='athar-v", "const C='athar-beta-v").Replace('/^athar-v\d+$/', '/^athar-beta-v\d+$/')
   foreach ($f in 'quran.json', 'tafsir.json', 'hafs.json', 'adhkar.json', 'icon-192.png', 'icon-180.png', 'icon-512.png') { $sw = $sw.Replace("'$f'", "'../$f'") }
