@@ -44,6 +44,15 @@ jobs:
         name: Sync engine tests
         continue-on-error: true
         run: npm run test:unit
+      - id: data
+        name: Mushaf and tajweed data tests
+        continue-on-error: true
+        run: npm run test:data
+      - id: tjsrc
+        name: Tajweed data matches its published source
+        continue-on-error: true
+        shell: pwsh
+        run: ./tools/convert_tajweed.ps1 -Src tools/data/tajweed/tajweed.hafs.uthmani-pause-sajdah.json -Text tools/data/tajweed/quran-uthmani.txt -Check
       - id: build
         name: Build against the emulator
         continue-on-error: true
