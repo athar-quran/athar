@@ -1,0 +1,68 @@
+# Speech-model benchmark for ATHAR's recitation checking (research only; nothing is deployed).
+# Each model job rebuilds the same real-audio test set, transcribes it and scores it on the runner.
+# Only numbers leave the runner: no audio, no transcripts of learner recordings, no secrets are used.
+name: Speech model benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: ["dev"]
+    paths: ["bench/**", ".github/workflows/asr-bench.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: asr-bench-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [quran-asr-small, quran-fastconformer-ctc, nvidia-fastconformer-ar, whisper-base-ar-quran, whisper-large-v3-turbo]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11" }
+      - name: Install
+        run: |
+          ffmpeg -version >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python -m pip install --upgrade pip
+          pip install numpy scipy soundfile requests huggingface_hub pyarrow rapidfuzz
+          case "${{ matrix.model }}" in
+            quran-asr-small) pip install sherpa-onnx ;;
+            quran-fastconformer-ctc|nvidia-fastconformer-ar)
+              pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+              pip install "nemo_toolkit[asr]" safetensors pyyaml ;;
+            whisper-*)
+              pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+              pip install transformers accelerate ;;
+          esac
+      - name: Build the test set (real recordings, deliberate mistakes, noise)
+        run: python bench/build_set.py "$RUNNER_TEMP/bench-data"
+      - name: Transcribe and time
+        run: python bench/run_model.py ${{ matrix.model }} "$RUNNER_TEMP/bench-data" "$RUNNER_TEMP/res"
+      - name: Score (on the runner, transcripts stay here)
+        run: |
+          python bench/score.py "$RUNNER_TEMP/bench-data/manifest.jsonl" "$RUNNER_TEMP/res" out-score
+          mv out-score/summary.json "out-score/summary-${{ matrix.model }}.json"
+          rm -f out-score/summary.md
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "score-${{ matrix.model }}", path: out-score, if-no-files-found: ignore, retention-days: 30 }
+  report:
+    needs: model
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11" }
+      - run: pip install rapidfuzz
+      - uses: actions/download-artifact@v7
+        with: { pattern: "score-*", path: scores, merge-multiple: true }
+      - run: |
+          python bench/score.py --merge scores asr-summary
+          cat asr-summary/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with: { name: asr-summary, path: asr-summary, retention-days: 30 }
