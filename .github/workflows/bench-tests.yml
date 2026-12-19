@@ -1,0 +1,22 @@
+# Fast checks for the speech benchmark code: syntax of every bench/*.py file and the unit tests.
+# No models, no audio: runs in about a minute whenever the benchmark code changes on dev.
+name: Benchmark code tests
+on:
+  push:
+    branches: ["dev"]
+    paths: ["bench/**.py", ".github/workflows/bench-tests.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11" }
+      - run: pip install numpy soundfile rapidfuzz
+      - name: Syntax check
+        run: python -m py_compile bench/*.py
+      - name: Unit tests
+        run: python -m unittest -v bench/test_bench.py

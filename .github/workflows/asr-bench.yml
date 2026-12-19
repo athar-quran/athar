@@ -50,6 +50,10 @@ jobs:
               pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
               pip install transformers accelerate ;;
           esac
+      - name: Syntax and unit tests (before any model runs)
+        run: |
+          python -m py_compile bench/*.py
+          python -m unittest bench/test_bench.py
       - name: Build the test set (real recordings, deliberate mistakes, noise)
         run: python bench/build_set.py "$RUNNER_TEMP/bench-data"
       - name: Transcribe and time
