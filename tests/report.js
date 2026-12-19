@@ -22,14 +22,14 @@ for(const[id,name]of[['node','Node.js setup'],['java','Java setup'],['install','
 
 /* ٢. فحوص الكود التي لا تحتاج شيئاً خارجياً */
 if(oc('lint')==='failure')APP('lint and secret scan','syntax error or a secret-looking value in the code; see the run log');
-if(oc('build')==='failure')APP('build','the app could not be built from web/');
+if(oc('tjsrc')==='failure')APP('tajweed source','web/tajweed.json is not what tools/convert_tajweed.ps1 builds from the published source');if(oc('build')==='failure')APP('build','the app could not be built from web/');
 
 /* ٣. اختبارات المزامنة وقواعد الأمان (ملفات TAP) */
 const tap=(f,id,needsEmu)=>{const p=path.join(R,f+'.tap');
  if(!fs.existsSync(p)){if(oc(id)==='failure')(needsEmu?ENV:APP)(f,needsEmu?'the Firebase emulator did not start, so the tests never ran':'the test runner crashed before writing results');else if(oc(id)!=='success')note(f,`not run (step ${oc(id)})`);return}
  const t=fs.readFileSync(p,'utf8'),n=k=>(t.match(new RegExp(`^# ${k} (\\d+)`,'m'))||[])[1]||'?';note(f,`tests=${n('tests')} pass=${n('pass')} fail=${n('fail')} skipped=${n('skipped')}`);
  const L=t.split('\n');L.forEach((l,i)=>{if(/^\s*not ok /.test(l)){let j=i+1;const d=[];while(j<L.length&&!/^\s*(not )?ok /.test(L[j])&&!/^# /.test(L[j]))d.push(L[j++]);APP(f,l.trim().replace(/^not ok \d+ - /,'FAILED: '),d.join('\n'))}})};
-tap('unit','unit',false);tap('rules','rules',true);
+tap('unit','unit',false);tap('data','data',false);tap('rules','rules',true);
 
 /* ٤. اختبارات المتصفح */
 const e=path.join(R,'e2e.json');

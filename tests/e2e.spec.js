@@ -17,10 +17,39 @@ test('recite from anywhere finds the surah and follows',async({page})=>{const e=
  await page.goto('/#recite');await page.locator('#rauto').click();await page.locator('#vOk').click();await expect(page.locator('#dSt')).toBeVisible();await expect.poll(()=>page.evaluate(()=>window.__n)).toBe(1);
  /* نص عادي بلا تشكيل كما يكتبه محرك الصوت، من وسط سورة الملك */
  await say('الذي خلق الموت والحياة ليبلوكم ايكم احسن عملا',false);await expect(page.locator('#rcp')).toBeVisible({timeout:10000});await expect(page).toHaveURL(/#p562/);
- expect(await page.evaluate(()=>window.__n)).toBe(1);await expect(page.locator('.rcq .w.ok')).toHaveCount(8);
+ expect(await page.evaluate(()=>window.__n)).toBe(1);await expect(page.locator('.rcq .w.ok')).toHaveCount(8);await expect(page.locator('.rcq.now')).toHaveCount(1);
  await say('الذي خلق الموت والحياة ليبلوكم ايكم احسن عملا وهو العزيز الغفور',true);await expect(page.locator('.rcq .w.ok')).toHaveCount(11);
+ /* طبقة التسميع لا تغيّر ألوان التجويد: نفس لون الحكم داخل كلمة صحيحة وخارج التسميع، ولون الكلمة الصحيحة نفسه لون النص */
+ const col=await page.evaluate(()=>{const inW=document.querySelector('.rcq .w.ok .tj'),k=inW.className.match(/t\d+/)[0],out=document.querySelector('#view .qa:not(.rcq) .tj.'+k)||Object.assign(document.body.appendChild(document.createElement('span')),{className:'tj '+k});return{inW:getComputedStyle(inW).color,out:getComputedStyle(out).color,ok:getComputedStyle(document.querySelector('.rcq .w.ok')).color,ink:getComputedStyle(document.querySelector('.rcq')).color}});
+ expect(col.inW).toBe(col.out);expect(col.ok).toBe(col.ink);
  await page.locator('#rEnd').click();const st=await state(page),s=st.sessions[st.sessions.length-1];expect([s.s,s.from,s.okN]).toEqual([67,2,11]);expect(e).toEqual([])});
-test('sign in, sync to a second device, sign out, delete account',async({browser},info)=>{const who='reader-'+info.project.name+Date.now(),A=await browser.newContext(),B=await browser.newContext(),a=await A.newPage(),b=await B.newPage(),e=watch(a);
+/* ===== المصحف: كل الصفحات، النص، الترتيب، ألوان التجويد ===== */
+const tjReady=p=>expect(p.locator('#view .qa .tj').first()).toBeAttached({timeout:30000});
+test('all 604 Mushaf pages: ayah order, source text and every tajweed colour',async({page})=>{const e=watch(page);await page.goto('/#p1');await ready(page);await tjReady(page);
+ const r=await page.evaluate(async()=>{const [Q,H,T]=await Promise.all(['quran.json','hafs.json','tajweed.json'].map(f=>fetch(f).then(x=>x.json())));
+  const P={};Q.surahs.forEach(s=>s.a.forEach((x,i)=>(P[x[2]]=P[x[2]]||[]).push([s.n,i+1])));const bad=[];let ay=0,chars=0;const used=new Set();
+  for(let p=1;p<=604;p++){vPage(p);const q=[...document.querySelectorAll('#view .qa')],exp=P[p];if(!exp||q.length!==exp.length){bad.push('ayah count, page '+p);continue}
+   q.forEach((el,i)=>{const s=+el.dataset.s,a=+el.dataset.a;ay++;if(s!==exp[i][0]||a!==exp[i][1])bad.push('order, page '+p);const src=H.t[s-1][a-1];
+    if(!el.textContent.trim())bad.push('empty '+s+':'+a);if(el.textContent!==src)bad.push('text '+s+':'+a);
+    const want=new Array(src.length).fill(-1),r=T.t[s-1][a-1];for(let k=0;k+2<r.length;k+=3)for(let c=r[k+1];c<r[k+2];c++)want[c]=r[k];
+    let pos=0;const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){const sp=n.parentElement.closest('.tj'),got=sp?+sp.className.match(/t(\d+)/)[1]:-1;
+     for(const ch of n.data){if(!/\s/.test(ch)&&want[pos]!==got)bad.push('colour '+s+':'+a+'@'+pos);if(got>=0)used.add(got);pos++;chars++}}})}
+  /* الخط المعروض هو خط حفص من المجمع، لا خط بديل */
+  const ff=getComputedStyle(document.querySelector('#view .qtext')).fontFamily,font=document.fonts.check('26px "KFGQPC Hafs"');
+  return{ay,chars,rules:used.size,bad:bad.slice(0,20),ff,font}});
+ expect(r.bad).toEqual([]);expect(r.ay).toBe(6236);expect(r.rules).toBe(18);expect(r.chars).toBeGreaterThan(690000);expect(r.ff).toContain('KFGQPC Hafs');expect(r.font).toBe(true);expect(e).toEqual([])});
+test('Mushaf: header numbers, sajda mark, turning pages, go to surah and ayah, zoom, legend and toggle',async({page})=>{const e=watch(page);
+ await page.goto('/#p176');await ready(page);await tjReady(page);
+ await expect(page.locator('.phead')).toContainText('الجزء ٩');await expect(page.locator('.sjd')).toHaveCount(1);
+ await page.keyboard.press('ArrowLeft');await expect(page).toHaveURL(/#p177$/);await page.keyboard.press('ArrowRight');await expect(page).toHaveURL(/#p176$/);
+ await page.locator('#pNext').click();await expect(page).toHaveURL(/#p177$/);await page.locator('#pPrev').click();await expect(page).toHaveURL(/#p176$/);
+ await page.locator('#mIdx').click();await page.locator('#ixS').selectOption('18');await page.locator('#ixA').fill('10');await page.locator('#ixSA').click();
+ await expect(page).toHaveURL(/#s18-10$/);await expect(page.locator('.qa[data-s="18"][data-a="10"]')).toHaveClass(/sel/);
+ /* أكبر خط وأصغر شاشة: لا تمرير جانبي */
+ for(const w of[320,1366]){await page.setViewportSize({width:w,height:900});await page.evaluate(()=>document.documentElement.style.setProperty('--qs','44px'));await page.waitForTimeout(200);expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),'width '+w).toBeLessThanOrEqual(1)}
+ await page.locator('#dTj').click();await expect(page.locator('.tjr')).toHaveCount(18);await expect(page.locator('.tjr .tjx').first()).toBeVisible();
+ await page.locator('#tjT').click();await expect(page.locator('#view .qa .tj')).toHaveCount(0);expect((await state(page)).prefs.tj).toBe(false);
+ await page.locator('#dTj').click();await page.locator('#tjT').click();await tjReady(page);expect(e).toEqual([])});test('sign in, sync to a second device, sign out, delete account',async({browser},info)=>{const who='reader-'+info.project.name+Date.now(),A=await browser.newContext(),B=await browser.newContext(),a=await A.newPage(),b=await B.newPage(),e=watch(a);
  await a.goto('/');await ready(a);await a.getByLabel('إشارة مرجعية').first().click();expect((await state(a)).marks.length).toBe(1);
  await signIn(a,who);await signIn(b,who);expect((await state(b)).marks).toEqual((await state(a)).marks);
  await b.goto('/#group-new');await b.locator('#gn').fill('اختبار');await b.locator('#gab').fill('وصف');await b.locator('#gemo').click();await b.locator('[data-e]').first().click();await b.locator('#gsv').click();await expect(b.locator('#gIn')).toBeVisible({timeout:20000});
