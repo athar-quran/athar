@@ -44,8 +44,8 @@ jobs:
             quran-fastconformer-ctc|nvidia-fastconformer-ar)
               # NeMo needs a PyTorch that still has torch.jit.script: pin both
               pip install torch==2.7.1 torchaudio==2.7.1 --index-url https://download.pytorch.org/whl/cpu
-              printf 'torch==2.7.1\ntorchaudio==2.7.1\n' > "$RUNNER_TEMP/pin.txt"
-              pip install -c "$RUNNER_TEMP/pin.txt" "nemo_toolkit[asr]==2.4.0" safetensors pyyaml ;;
+              printf 'torch==2.7.1\ntorchaudio==2.7.1\nnumpy<2\npyarrow<18\n' > "$RUNNER_TEMP/pin.txt"
+              pip install -c "$RUNNER_TEMP/pin.txt" "nemo_toolkit[asr]==2.4.0" "pyarrow<18" safetensors pyyaml ;;
             whisper-*)
               pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
               pip install transformers accelerate ;;
