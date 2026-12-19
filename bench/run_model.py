@@ -13,7 +13,7 @@ import soundfile as sf
 
 SR = 16000
 # whisper-large is slow on a CPU runner: it gets a fixed subset (first N clips of every group/sub, by id)
-CAP = {"whisper-large-v3-turbo": 25}
+CAP = {"whisper-large-v3-turbo": 8, "whisper-base-ar-quran": 8}  # ~24 s per clip on the runner: full set would pass the 3 h limit
 
 
 def load(name):
