@@ -69,15 +69,28 @@ def cpfair_timings(work):
             zipfile.ZipFile(f).extractall(d)
         elif f.name.endswith((".tar.gz", ".tgz", ".tar.bz2", ".tar.xz")):
             tarfile.open(f).extractall(d)
-    files = [p for p in d.rglob("*.json")]
+    files = [p for p in d.rglob("*") if p.is_file() and not p.name.startswith("._") and "__MACOSX" not in p.parts
+             and not p.name.endswith(".zip")]
+    print("cpfair files:", sorted(p.name for p in files)[:40])
     out = {}
     for folder in RECITERS:
         hit = [p for p in files if folder.lower() in p.name.lower()]
         if not hit:
-            print(f"::warning::no cpfair timing file for {folder}; json files seen: {[p.name for p in files][:30]}")
+            print(f"::warning::no cpfair timing file for {folder}")
             continue
-        data = json.loads(hit[0].read_text(encoding="utf-8"))
+        raw = hit[0].read_bytes().decode("utf-8-sig", errors="replace").strip()
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            try:
+                data = [json.loads(l) for l in raw.splitlines() if l.strip()]
+            except json.JSONDecodeError:
+                print(f"::warning::cannot parse {hit[0].name}; starts with {raw[:160]!r}")
+                continue
+        if isinstance(data, dict):
+            data = data.get("data") or list(data.values())
         out[folder] = {(e["surah"], e["ayah"]): e["segments"] for e in data}
+    print("timing loaded for", len(out), "reciters")
     return out
 
 
