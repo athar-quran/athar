@@ -22,8 +22,9 @@ test('recite from anywhere finds the surah and follows',async({page})=>{const e=
  expect(await page.evaluate(()=>window.__n)).toBe(1);await expect(page.locator('.rcq .w.ok')).toHaveCount(8);await expect(page.locator('.rcq.now')).toHaveCount(1);
  await say('الذي خلق الموت والحياة ليبلوكم ايكم احسن عملا وهو العزيز الغفور',true);await expect(page.locator('.rcq .w.ok')).toHaveCount(11);
  /* طبقة التسميع لا تغيّر ألوان التجويد: نفس لون الحكم داخل كلمة صحيحة وخارج التسميع، ولون الكلمة الصحيحة نفسه لون النص */
- const col=await page.evaluate(()=>{const inW=document.querySelector('.rcq .w.ok .tj'),k=inW.className.match(/t\d+/)[0],out=document.querySelector('#view .qa:not(.rcq) .tj.'+k)||Object.assign(document.body.appendChild(document.createElement('span')),{className:'tj '+k});return{inW:getComputedStyle(inW).color,out:getComputedStyle(out).color,ok:getComputedStyle(document.querySelector('.rcq .w.ok')).color,ink:getComputedStyle(document.querySelector('.rcq')).color}});
- expect(col.inW).toBe(col.out);expect(col.ok).toBe(col.ink);
+ /* الكلمة بتتلون بانتقال ٠٫٢٥ ثانية، فبنعيد الفحص لحد ما يخلص الانتقال */
+ const colors=()=>page.evaluate(()=>{const inW=document.querySelector('.rcq .w.ok .tj'),k=inW.className.match(/t\d+/)[0],out=document.querySelector('#view .qa:not(.rcq) .tj.'+k)||Object.assign(document.body.appendChild(document.createElement('span')),{className:'tj '+k});return{inW:getComputedStyle(inW).color,out:getComputedStyle(out).color,ok:getComputedStyle(document.querySelector('.rcq .w.ok')).color,ink:getComputedStyle(document.querySelector('.rcq')).color}});
+ await expect.poll(async()=>{const c=await colors();return[c.inW===c.out,c.ok===c.ink]}).toEqual([true,true]);
  await page.locator('#rEnd').click();const st=await state(page),s=st.sessions[st.sessions.length-1];expect([s.s,s.from,s.okN]).toEqual([67,2,11]);expect(e).toEqual([])});
 /* ===== المصحف: كل الصفحات، النص، الترتيب، ألوان التجويد ===== */
 const tjReady=p=>expect(p.locator('#view .qa .tj').first()).toBeAttached({timeout:30000});
