@@ -218,6 +218,21 @@ h3.s a,h3.s button{font-size:15px;color:var(--mute);font-weight:400;min-height:4
 .rtime b{direction:ltr;unicode-bidi:isolate}
 .rtime i{width:9px;height:9px;border-radius:50%;background:var(--red);opacity:.25}
 .rtime.on i{opacity:1;animation:pulse 1.4s infinite}
+/* مؤشر الاستماع: حبة حمراء واضحة فوق الأزرار، فيها نقطة تنبض والوقت. وعند الإيقاف تصير رمادية */
+.rrow{display:flex;justify-content:flex-start;margin:0 4px 6px}
+.rrow .rtime{min-width:0;padding:4px 12px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 2px 8px #0003}
+.rrow .rtime em{font-style:normal}.rrow .rtime em:empty{display:none}
+.rrow .rtime.on{color:#fff;background:#d6364f;border-color:#ff6b81}
+.rrow .rtime.on i{background:#fff}
+.rrow .rtime.off i{opacity:.6;background:var(--mute)}
+/* زر الميكروفون أثناء الاستماع: أحمر وفيه مربع إيقاف */
+.rctl .mic.live{background:#d6364f;color:#fff;animation:none;box-shadow:0 0 0 6px #d6364f33}
+.rctl .mic.live svg{width:24px;height:24px}
+/* حالة النظام: نقطة صغيرة قبل النص */
+.rmsg[data-ph] #rstate::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:7px;vertical-align:middle;background:var(--mute)}
+.rmsg[data-ph=listen] #rstate::before{background:var(--ok)}
+.rmsg[data-ph=hear] #rstate::before{background:var(--em);animation:pulse .9s infinite}
+.rmsg[data-ph=check] #rstate::before{background:var(--gold);animation:pulse .5s infinite}
 .errl{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow:auto}
 .errl button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:start;background:var(--card2);border-radius:12px;padding:8px 12px}
 .w.bad{color:var(--red);background:#ff6b8122}
@@ -570,7 +585,7 @@ const I={gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1
  tafsir:'<path d="M4 4h7v16H4zM13 4h7v16h-7z"/><path d="M6 8h3M6 11h3M15 8h3M15 11h3"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
  minus:'<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',head:'<path d="M5 20v-3a7 7 0 117 3h-2v3"/><path d="M10 9l2 2 3-3"/>',
  copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h8"/>',share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 11l7.6-4.6M8.2 13l7.6 4.6"/>',
- trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',next:'<path d="M15 6l-6 6 6 6"/>',prev:'<path d="M9 6l6 6-6 6"/>',pause:'<rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/>',
+ trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',next:'<path d="M15 6l-6 6 6 6"/>',prev:'<path d="M9 6l6 6-6 6"/>',pause:'<rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/>',stop:'<rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor" stroke="none"/>',
  star:'<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.3l1.1-6.2L3 9.7l6.2-.9z"/>',grp:'<circle cx="12" cy="5" r="2.6"/><circle cx="5" cy="18" r="2.6"/><circle cx="19" cy="18" r="2.6"/><path d="M12 8v4l-5 4M12 12l5 4"/>',
  hist:'<path d="M3 12a9 9 0 103-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/>'};
 I.grid='<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>';
@@ -1446,7 +1461,10 @@ function applyXs(xs,low){if(low||!xs||!xs.length)return;let x0=null;for(const e 
 /* أفضل قراءة من بدائل محرك الصوت: الأبعد تقدماً، ثم الأقل اتهاماً */
 function bestOf(lists,judge,low){const rank=e=>!e?0:e.type==='rev'?1:2;let b=null;for(const l of lists){const r=dry(l.slice(RC.tb),judge,low);if(!b||r.p>b.p||(r.p===b.p&&rank(r.ev)<rank(b.ev)))b=r}return b}
 function partialText(text){if(DET)return detFeed(text,false);if(!RC||!RC.run)return;const ts=toks(text);RC.lt=ts.length;RC.ltx=ts;const e=$('#rpart');if(e)e.textContent=ts.slice(-6).map(t=>t.raw).join(' ');
- if(!ts.length)return;const r=dry(ts.slice(RC.tb),false);if(advance(r.p)){say('');progress()}
+ if(!ts.length)return;
+ /* أسمعك الآن؛ وإذا توقف الكلام الجزئي قليلاً: أتحقق من الكلمات، ثم نعود للاستماع */
+ RC.heard=Date.now();phase('hear');clearTimeout(RC.t3);const r0=RC;RC.t3=setTimeout(()=>{if(RC===r0&&r0.run&&r0.ph==='hear'){phase('check');r0.t3=setTimeout(()=>{if(RC===r0&&r0.ph==='check')phase('listen')},2200)}},700);
+ const r=dry(ts.slice(RC.tb),false);if(advance(r.p)){say('');progress()}
  /* لا ننتظر النتيجة النهائية (تتأخر على الآيفون حتى يسكت القارئ): إذا ثبت الكلام نحكم على المؤكد أولاً، ثم على غير الواضح */
  clearTimeout(RC.t1);clearTimeout(RC.t2);const rc=RC;RC.t1=setTimeout(()=>{if(RC===rc)settle(false)},1200);RC.t2=setTimeout(()=>{if(RC===rc)settle(true)},2600)}
 function settle(all){if(!RC||!RC.run||!RC.ltx)return;const r=dry(RC.ltx.slice(RC.tb),true);if(!r.ev||r.p<RC.p||(!all&&r.ev.type==='rev'))return;advance(r.p);applyXs(r.xs,false);applyEv(r.ev,false);resetUtt(RC.lt);progress()}
@@ -1496,7 +1514,7 @@ function detGo(c,prev,text,fin,picked){clearTimeout(DET.tt);const l0=DET.last0;D
 function handleText(text,conf,alts){if(DET)return detFeed(text,true);if(!RC||!RC.run)return;const low=conf>0&&conf<.45,lists=[text,...(Array.isArray(alts)?alts.slice(0,4):[])].map(toks).filter(l=>l.length);RC.ltx=null;RC.lt=0;
  if(lists.length){let r=bestOf(lists,true,low);while(r.p>=RC.words.length&&S.prefs.autoNext&&extendRC())r=bestOf(lists,true,low);
   if(r.p>=RC.p){if(advance(r.p))say('');RC.extra+=r.ex;applyXs(r.xs,low);if(r.ev)applyEv(r.ev,low)}}
- resetUtt(0);progress()}
+ if(lists.length)RC.heard=Date.now();clearTimeout(RC.t3);resetUtt(0);if(RC){phase('listen');progress()}}
 /* وقوف عند الكلمة: أحمر إن تأكد الخطأ، ذهبي إن لم يتأكد */
 function applyEv(ev,low){const x=RC.words[RC.p];if(!x)return;x.alt=ev.alt||null;if(x.st==='bad'){say('bad',x);return}
  if(ev.type==='rev'){x.rv=(x.rv||0)+1;const twice=x.rv>1&&!low&&!x.muq&&!x.low&&(ev.lost?x.lost:ev.n&&x.hn&&sim(x.hn,ev.n)>=.8);x.hn=ev.n;x.low=low;x.lost=!!ev.lost;
@@ -1512,7 +1530,7 @@ const inMushaf=h=>/^(|m|p\d+|s\d+(-\d+)?)$/.test(h);
 function startRecite(s,f,to,mic){if(!SUR(s))return go('#recite');const len=SUR(s).a.length;f=Math.max(1,Math.min(len,f));to=Math.max(f,Math.min(len,to||len));if(RC)endRecite(false);auStop();closeSheet();
  RC={s,f,to,words:[],ix:new Map(),p:0,p0:0,tb:0,lt:0,bl:false,start:null,dur:0,seg:null,run:false,mistakes:[],extra:0,lastProg:Date.now(),hide:S.prefs.rHide,hid:S.prefs.rHide,cs:new Set(),ae:new Set(),xk:new Set(),lh:-1};addAyahs(f,to);
  document.body.classList.add('rc-on');const d=document.createElement('div');d.id='rcp';d.className='rcp';
- d.innerHTML=`<div class="rmsg" id="rmsg" role="status" aria-live="polite"></div><div class="rctl"><span class="rtime" id="rtime"><i></i><b>${num('00:00')}</b></span>
+ d.innerHTML=`<div class="rmsg" id="rmsg" role="status" aria-live="polite"></div><div class="rrow"><span class="rtime" id="rtime" role="timer"><i></i><em id="rtl"></em><b>${num('00:00')}</b></span></div><div class="rctl">
   <button class="rb" id="rErr" aria-label="${tr('الأخطاء','Mistakes')}">${ic('alert')}<small id="rErrN"></small></button><button class="rb ${RC.hide?'on':''}" id="rHide" aria-label="${tr('إخفاء الكلمات','Hide words')}">${ic('eye')}</button>
   <button class="rb" id="rMore" aria-label="${tr('خيارات التلاوة','Recitation options')}">${ic('menu')}</button><button class="rb" id="rEnd" aria-label="${tr('إنهاء التلاوة وعرض النتيجة','Finish and show result')}">${ic('x')}</button><button class="mic" id="rmic" aria-label="${tr('بدء التلاوة','Start')}">${ic('mic')}</button></div>`;document.body.appendChild(d);
  $('#rErr').onclick=showRecErrors;$('#rHide').onclick=e=>{RC.hide=!RC.hide;RC.hid=RC.start?RC.hid&&RC.hide:RC.hide;S.prefs.rHide=RC.hide;save();e.currentTarget.classList.toggle('on',RC.hide);decor()};$('#rMore').onclick=recMenu;$('#rEnd').onclick=()=>endRecite(true);$('#rmic').onclick=micClick;
@@ -1540,7 +1558,7 @@ function progress(){commitRC();RC.lastProg=Date.now();paint();
  if(wEl(RC.p)||!RC.words[RC.p].d)follow();else if(!RC.tt){const r=RC;RC.tt=setTimeout(()=>{r.tt=null;if(RC===r&&RC.p<RC.words.length&&!wEl(RC.p))showAt(RC.p)},500)}}
 /* رسالة المعلم فوق أزرار التحكم */
 function say(kind,x,full){const e=$('#rmsg');if(!e||!RC)return;const q=(t,c)=>`<span class="qtx hf ${c}">${esc(t)}</span>`;e.className='rmsg '+(kind||'');RC.msg=kind;
- if(!kind){const c=RC.words[RC.p];e.innerHTML=`<span class="mute" id="rstate">${RC.run?tr('أستمع إليك…','Listening…'):RC.start?tr('متوقف مؤقتاً. اضغط الميكروفون للمتابعة.','Paused. Tap the mic to continue.'):tr('اضغط الميكروفون واقرأ من ','Tap the mic and recite from ')+esc(sName(RC.s))+tr('، الآية ',', ayah ')+num(c?c.a:RC.f)}</span><span class="part" id="rpart"></span>`;return}
+ if(!kind){e.innerHTML=`<span class="mute" id="rstate">${stText()}</span><span class="part" id="rpart"></span>`;e.dataset.ph=RC.run?RC.ph||'listen':'off';return}
  const alt=x&&x.alt?`<div class="gld">${tr('يبدو أنك انتقلت إلى ','You seem to have moved to ')}${esc(sName(x.alt.s))} • ${tr('آية','Ayah')} ${num(x.alt.a)}. ${tr('ارجع إلى موضعك هنا.','Come back to your place here.')}</div>`:'';
  if(kind==='extra'){e.innerHTML=`<b class="red">${tr('كلمة زائدة','Extra word')} • ${tr('آية','Ayah')} ${num(x.a)}</b><div>${tr('سمعت:','Heard:')} <span class="red">${esc(x.xg)}</span> <span class="mute">${tr('قبل','before')}</span> ${q(x.d,'grn')}</div><small>${tr('أكمل القراءة.','Keep reciting.')}</small>`;return}
  const act=`<div class="ract"><button class="btn sm" id="rSkip">${kind==='skip'?tr('تخطَّ الآية','Skip ayah'):tr('تخطَّ','Skip')}</button>${kind==='rev'?`<button class="btn sm" id="rShow">${tr('أظهر الكلمة','Show word')}</button>`:''}${kind==='bad'?`<button class="btn sm" id="rDel">${tr('احذف الخطأ','Remove mistake')}</button>`:''}</div>`;
@@ -1562,8 +1580,9 @@ function recMenu(){const b=(id,i,l,c='')=>`<button class="ri" id="${id}"><span c
 function rewind(k){const R=RC,as=new Set(R.words.slice(k).map(x=>x.a)),ks=new Set();uncommit(as);R.words.slice(k).forEach(x=>{ks.add(x.a+':'+x.i);x.st='';x.hint=x.self=x.err=x.fixed=x.low=x.lost=false;x.rv=0;x.hn='';x.got='';x.xg='';x.alt=null});R.mistakes=R.mistakes.filter(m=>!ks.has(m.a+':'+m.w));R.xk=new Set([...R.xk].filter(s=>parseInt(s)<k));R.lh=-1;R.p=k;R.fin=false;resetUtt(R.lt);say('');paint();if(wEl(k))follow();else showAt(k)}
 function jumpAyah(d){const R=RC,cur=R.words[Math.min(R.p,R.words.length-1)].a,b=R.ix.get(cur)[0];if(d<0){rewind(R.ix.get(Math.max(R.f,R.p>b?cur:cur-1))[0]);return}
  if(cur+1>R.to&&!extendRC()){toast(tr('هذه آخر آية في السورة','Last ayah of the surah'));return}for(let k=R.p;k<R.ix.get(cur)[1];k++)if(R.words[k].st==='rev')R.words[k].st='';R.p=R.ix.get(cur+1)[0];resetUtt(R.lt);say('');paint();if(wEl(R.p))follow();else showAt(R.p)}
-function tickRC(){if(!RC||!$('#rtime'))return;const sec=RC.dur+(RC.seg?Math.round((Date.now()-RC.seg)/1000):0),t=$('#rtime');t.classList.toggle('on',!!RC.run);t.querySelector('b').textContent=num(clock(sec));
- if(RC.run&&S.prefs.hint&&!RC.msg&&Date.now()-RC.lastProg>8000){const e=$('#rstate');if(e)e.textContent=tr('توقفت؟ خذ وقتك. للتلميح افتح القائمة.','Stuck? Take your time. Open the menu for a hint.')}}
+function tickRC(){if(!RC||!$('#rtime'))return;const sec=RC.dur+(RC.seg?Math.round((Date.now()-RC.seg)/1000):0),t=$('#rtime');t.classList.toggle('on',!!RC.run);t.classList.toggle('off',!RC.run&&!!RC.start);t.querySelector('b').textContent=num(clock(sec));
+ const l=$('#rtl');if(l)l.textContent=RC.run?tr('يستمع','Listening'):RC.start?tr('متوقف','Stopped'):'';
+ if(RC.run&&!RC.msg&&(RC.ph||'listen')==='listen'){const e=$('#rstate');if(e){const h=stText();if(e.innerHTML!==h)e.innerHTML=h}}}
 const clock=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 function showRecErrors(){if(RC)misSheet(RC.mistakes,RC,null,tr('الأخطاء حتى الآن','Mistakes so far'))}
 function beep(f,d){if(!S.prefs.sound||(f<400&&!S.prefs.errAlert))return;const c=actx();if(!c)return;try{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.value=.06;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+d)}catch(e){}}
@@ -1578,7 +1597,17 @@ function micClick(){if(!RC)return;if(!DICT){say('');const e=$('#rstate');if(e)e.
 /* توقف محرك الصوت: نخبر القارئ بالسبب بدل الصمت */
 function rcIdle(why){if(DET)return detIdle(why);if(!RC||!RC.run)return;closeSeg();setRun(false);const m={not_granted:tr('لم يُسمح بالميكروفون. اسمح به من إعدادات الجهاز ثم حاول مجدداً.','Microphone not allowed. Allow it in settings and try again.'),network:tr('التعرف على الصوت يحتاج اتصالاً بالإنترنت.','Voice recognition needs an internet connection.'),failed:tr('تعذر بدء الميكروفون، حاول مرة أخرى.','Could not start the microphone, try again.')}[why],e=$('#rstate');if(m&&e)e.textContent=m;else if(m)toast(m)}
 function closeSeg(){if(RC&&RC.seg){RC.dur+=Math.round((Date.now()-RC.seg)/1000);RC.seg=null}}
-function setRun(v){RC.run=v;const m=$('#rmic');if(!m)return;m.classList.toggle('live',v);m.innerHTML=ic(v?'pause':'mic');m.setAttribute('aria-label',v?tr('إيقاف مؤقت','Pause'):tr('متابعة التلاوة','Continue'));if(!v){clearTimeout(RC.t1);clearTimeout(RC.t2)}if(!RC.msg)say('');tickRC();wake(v)}
+/* زر الميكروفون: يبدأ الاستماع، وأثناءه يصير زر إيقاف (مربع). الإيقاف لا ينهي الجلسة: الضغط مرة أخرى يكمل، و✕ ينهيها */
+function setRun(v){RC.run=v;RC.ph='listen';RC.heard=Date.now();clearTimeout(RC.t3);const m=$('#rmic');if(!m)return;m.classList.toggle('live',v);m.innerHTML=ic(v?'stop':'mic');m.setAttribute('aria-label',v?tr('إيقاف الاستماع','Stop listening'):RC.start?tr('متابعة التلاوة','Continue'):tr('بدء التلاوة','Start'));m.setAttribute('aria-pressed',v?'true':'false');if(!v){clearTimeout(RC.t1);clearTimeout(RC.t2)}if(!RC.msg)say('');tickRC();wake(v)}
+/* حالة النظام كما يراها القارئ: يستمع، يسمع كلاماً، يتحقق من الكلمات، لا يسمع صوتاً، أو متوقف */
+function stText(){const c=RC.words[RC.p],now=Date.now();
+ if(!RC.run)return RC.start?tr('متوقف. اضغط الميكروفون لتكمل، أو ✕ لإنهاء الجلسة.','Stopped. Tap the mic to continue, or ✕ to finish.'):tr('اضغط الميكروفون واقرأ من ','Tap the mic and recite from ')+esc(sName(RC.s))+tr('، الآية ',', ayah ')+num(c?c.a:RC.f);
+ if(RC.ph==='hear')return tr('أسمعك…','Hearing you…');
+ if(RC.ph==='check')return tr('أتحقق من الكلمات…','Checking the words…');
+ if(now-RC.heard>10000)return tr('لا أسمع صوتاً. اقترب من الميكروفون أو ارفع صوتك قليلاً.','I hear nothing. Move closer to the mic or speak a little louder.');
+ if(S.prefs.hint&&now-RC.lastProg>8000)return tr('توقفت؟ خذ وقتك. للتلميح افتح القائمة.','Stuck? Take your time. Open the menu for a hint.');
+ return tr('أستمع إليك… اقرأ','Listening… recite')}
+function phase(ph){if(!RC)return;RC.ph=ph;const e=$('#rstate');if(e&&!RC.msg){e.innerHTML=stText();$('#rmsg').dataset.ph=RC.run?ph:'off'}}
 /* نبقي الشاشة مضاءة أثناء الاستماع إن سمح الجهاز */
 let WL=null;function wake(v){try{if(v&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{if(RC&&RC.run)WL=l;else l.release()}).catch(()=>{});else if(WL){WL.release();WL=null}}catch(e){}}
 async function stopDict(){try{await DICT.stop()}catch(e){}if(RC&&RC.run){closeSeg();setRun(false);if(S.prefs.sessionSound)beep(440,.08)}}
@@ -1592,7 +1621,7 @@ function commitRC(){const r=RC;if(!r||r.hold)return;let ch=false;for(const[a,[b,
  if(ch)save()}
 function uncommit(ays){const r=RC;let ch=false;ays.forEach(a=>r.cs.delete(a));for(const k of [...r.ae])if(ays.has(parseInt(k))){if(delErr(r.s,k))ch=true;r.ae.delete(k)}if(ch)save()}
 /* إنهاء: نحفظ الجلسة دائماً، ونعرض الملخص إذا طلبه القارئ أو أكمل المقطع */
-function endRecite(show){if(!RC)return;const r=RC;r.hold=false;if(r.run){try{DICT.stop()}catch(e){}}closeSeg();wake(false);[r.t1,r.t2,r.tt].forEach(clearTimeout);clearInterval(r.tick);commitRC();RC=null;document.body.classList.remove('rc-on');const pn=$('#rcp');if(pn)pn.remove();undecor();
+function endRecite(show){if(!RC)return;const r=RC;r.hold=false;if(r.run){try{DICT.stop()}catch(e){}}closeSeg();wake(false);[r.t1,r.t2,r.t3,r.tt].forEach(clearTimeout);clearInterval(r.tick);commitRC();RC=null;document.body.classList.remove('rc-on');const pn=$('#rcp');if(pn)pn.remove();undecor();
  const mN=r.mistakes.filter(m=>!m.rm).length,done=r.words.filter(x=>x.st&&x.st!=='rev'),okN=done.filter(x=>x.st==='ok').length;if(!r.start||!done.length){if(show)toast(tr('لم تبدأ القراءة بعد','Nothing recited yet'));return}
  const ay=new Set(done.map(x=>x.a)),pg=new Set([...ay].map(a=>pageOf(r.s,a))),dur=Math.max(r.dur,5),full=[...r.ix.values()].filter(([b,e])=>r.words.slice(b,e).every(x=>x.st&&x.st!=='rev')).length,last=r.words[Math.max(0,r.p-1)].a;
  S.sessions.push({id:uid(),type:'tasmee',start:r.start,end:Date.now(),dur,surahs:[r.s],s:r.s,from:r.f,to:last<r.f?r.f:last,wordsN:done.length,okN,ayahsN:ay.size,pagesN:pg.size,hid:r.hid,cv:toCv([...r.ix].filter(([,[b,e]])=>{const w=r.words.slice(b,e);return w.every(x=>x.st&&x.st!=='rev')&&!w.some(x=>x.self)&&w.filter(x=>x.st==='ok').length>=w.length*.5}).map(([a])=>fidx(r.s,a))),mistakes:r.mistakes.slice(0,300)});if(memSet(r.s).size)S.review[r.s]=Date.now();save();checkOnceGoals();if(!show)return;
