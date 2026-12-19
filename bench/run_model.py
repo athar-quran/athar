@@ -71,7 +71,7 @@ def load(name):
         from transformers import WhisperForConditionalGeneration, WhisperProcessor
         mid = {"whisper-base-ar-quran": "tarteel-ai/whisper-base-ar-quran", "whisper-large-v3-turbo": "openai/whisper-large-v3-turbo"}[name]
         proc = WhisperProcessor.from_pretrained(mid)
-        model = WhisperForConditionalGeneration.from_pretrained(mid).eval()
+        model = WhisperForConditionalGeneration.from_pretrained(mid, torch_dtype=torch.float32).eval()  # CPU: no half precision
         state = {"lang": True}
 
         def gen(feats):
