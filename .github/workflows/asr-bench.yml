@@ -1,26 +1,33 @@
 # Speech-model benchmark for ATHAR's recitation checking (research only; nothing is deployed).
 # Each model job rebuilds the same real-audio test set, transcribes it and scores it on the runner.
 # Only numbers leave the runner: no audio, no transcripts of learner recordings, no secrets are used.
-# Started by hand from the Actions tab (Run workflow), optionally with a subset of models.
+# Runs when bench/models.json changes on dev (the list of models to run); runs never cancel each other.
 name: Speech model benchmark
 on:
-  workflow_dispatch:
-    inputs:
-      models:
-        description: JSON list of models to run
-        default: '["quran-asr-small","quran-fastconformer-ctc","nvidia-fastconformer-ar","whisper-base-ar-quran","whisper-large-v3-turbo"]'
+  push:
+    branches: ["dev"]
+    paths: ["bench/models.json"]
 permissions:
   contents: read
 concurrency:
   group: asr-bench-${{ github.run_id }}
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      models: ${{ steps.m.outputs.models }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: m
+        run: echo "models=$(tr -d '\n' < bench/models.json)" >> "$GITHUB_OUTPUT"
   model:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        model: ${{ fromJSON(inputs.models) }}
+        model: ${{ fromJSON(needs.plan.outputs.models) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
