@@ -50,9 +50,14 @@ def get(url, tries=4):
     return None
 
 
-def decode(data):
-    p = subprocess.run(["ffmpeg", "-v", "error", "-i", "pipe:0", "-ac", "1", "-ar", str(SR), "-f", "f32le", "pipe:1"],
-                       input=data, capture_output=True, check=True)
+def decode(data, suffix=".mp3"):
+    """Decode through a temporary file (some phone formats cannot be read from a pipe)."""
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=suffix) as f:
+        f.write(data)
+        f.flush()
+        p = subprocess.run(["ffmpeg", "-v", "error", "-i", f.name, "-ac", "1", "-ar", str(SR), "-f", "f32le", "pipe:1"],
+                           capture_output=True, check=True)
     return np.frombuffer(p.stdout, dtype=np.float32).copy()
 
 
@@ -60,11 +65,15 @@ def cpfair_timings(work):
     """{folder: {(s,a): [[ws,we,start_ms,end_ms],...]}} from the quran-align release assets."""
     d = work / "cpfair"
     d.mkdir(parents=True, exist_ok=True)
-    rel = requests.get("https://api.github.com/repos/cpfair/quran-align/releases/latest", headers=UA, timeout=60).json()
-    for a in rel.get("assets", []):
+    # fixed release asset (the GitHub API is rate-limited on shared runners)
+    url = "https://github.com/cpfair/quran-align/releases/download/release-2016-11-24/quran-align-data-2016-11-24.zip"
+    for a in [{"name": url.rsplit("/", 1)[1], "browser_download_url": url}]:
         f = d / a["name"]
         if not f.exists():
-            f.write_bytes(get(a["browser_download_url"]) or b"")
+            data = get(a["browser_download_url"])
+            if not data:
+                raise SystemExit("word timing zip could not be downloaded")
+            f.write_bytes(data)
         if f.suffix == ".zip":
             zipfile.ZipFile(f).extractall(d)
         elif f.name.endswith((".tar.gz", ".tgz", ".tar.bz2", ".tar.xz")):
@@ -96,6 +105,8 @@ def cpfair_timings(work):
             continue
         out[folder] = {(e["surah"], e["ayah"]): e["segments"] for e in data}
     print("timing loaded for", len(out), "reciters")
+    if len(out) < 6:
+        raise SystemExit("too few reciters with word timing; stopping instead of building a weak test set")
     return out
 
 
@@ -347,6 +358,11 @@ def learners(out, quran, canon, save, rng):
     got = {"correct": 0, "in_correct": 0}
     order = rng.permutation(len(rows))
     bad = 0
+    from collections import Counter
+    why = Counter()
+    print("learner labels:", dict(Counter(r.get("final_label") for r in rows)))
+    print("learner samples (surah, aya, ms, audio keys):",
+          [(r.get("Surah"), r.get("Aya"), r.get("duration_ms"), sorted((r.get("audio") or {}).keys())) for r in rows[:6]])
     for idx in order:
         r = rows[int(idx)]
         lab = r.get("final_label")
@@ -357,7 +373,11 @@ def learners(out, quran, canon, save, rng):
         except (TypeError, ValueError):
             bad += 1
             continue
-        if (s, a) not in quran or not (1500 <= (r.get("duration_ms") or 0) <= 25000):
+        if (s, a) not in quran:
+            why["not in quran"] += 1
+            continue
+        if not (1500 <= (r.get("duration_ms") or 0) <= 25000):
+            why["duration"] += 1
             continue
         toks = quran[(s, a)]
         if a == 1 and s not in (1, 9):
@@ -366,15 +386,19 @@ def learners(out, quran, canon, save, rng):
         if len(ref) < 2:
             continue
         au = r["audio"] or {}
+        path = str(au.get("path") or "")
+        suffix = os.path.splitext(path)[1] or ".wav"
         try:
-            x = decode(au.get("bytes") or b"")
+            x = decode(au.get("bytes") or b"", suffix)
         except subprocess.CalledProcessError:
+            why["decode " + suffix] += 1
             continue
         if len(x) < SR:
+            why["too short"] += 1
             continue
         got[lab] += 1
         save(f"learner_{lab}_{got[lab]:03d}", x, "learner", lab, "learner", s, a, ref if lab == "correct" else None, ref, [])
-    print(f"learner clips: {got} (rows read {len(rows)}, unparsed surah/ayah {bad})")
+    print(f"learner clips: {got} (rows read {len(rows)}, unparsed surah/ayah {bad}, skipped {dict(why)})")
 
 
 if __name__ == "__main__":
