@@ -23,6 +23,8 @@ jobs:
   model:
     needs: plan
     runs-on: ubuntu-latest
+    env:
+      PYTHONUNBUFFERED: "1"
     timeout-minutes: 180
     strategy:
       fail-fast: false
