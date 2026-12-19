@@ -111,7 +111,7 @@ def single_word_segments(segs, ntok):
     return m
 
 
-def cut(x, ms):
+def cut(ms):
     return int(round(ms * SR / 1000.0))
 
 
@@ -225,7 +225,7 @@ def main():
                 w0 = min(k for k in segs if k >= 2) if any(k >= 2 for k in segs) else None
                 if w0 is not None:
                     said = canon.words(toks[w0:])
-                    save(f"mid_{base}", x[cut(segs[w0][0] - 30):], "midstart", "studio", folder, s, a, said, said, [])
+                    save(f"mid_{base}", x[cut(max(0, segs[w0][0] - 30)):], "midstart", "studio", folder, s, a, said, said, [])
             if n >= 15:
                 for t_i in range(2):
                     kind = MISTAKES[(n * 2 + t_i + r_i) % len(MISTAKES)]
