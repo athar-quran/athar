@@ -156,8 +156,19 @@ def detect(ref, hyp):
             k += 1
             continue
         if kind == "ins":
-            w = hyp[j]
-            ev.append(("repeat" if w in ref[max(0, i - 4) : i + 1] else "extra_word", i))
+            # a block of inserted words that is the same stretch of the passage said twice in a row is a repeat,
+            # whichever copy the alignment calls "inserted" (the one before or the one after)
+            run = k
+            while run + 1 < len(ops) and ops[run + 1][0] == "ins" and run + 1 not in used:
+                run += 1
+            block = [hyp[ops[r][2]] for r in range(k, run + 1)]
+            L = len(block)
+            if block == ref[max(0, i - L): i] or block == ref[i: i + L]:
+                ev.extend(("repeat", i) for _ in block)
+            else:
+                for w in block:
+                    ev.append(("repeat" if w in ref[max(0, i - 4): i + 1] else "extra_word", i))
+            k = run
         elif kind == "sub":
             ev.append(("wrong_word", i))
         elif kind == "del":

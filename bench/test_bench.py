@@ -34,6 +34,11 @@ class Alignment(unittest.TestCase):
         self.assertIn("stopped_early", kinds(["w1", "w2", "w3"]))
         rep = common.detect(ref, ["w1", "w2", "w3", "w2", "w3", "w4", "w5", "w6"])
         self.assertTrue(all(k == "repeat" for k, _ in rep) and rep, rep)  # a repeat is never an error
+        one = common.detect(ref, ["w1", "w2", "w3", "w3", "w4", "w5", "w6"])
+        self.assertTrue(one and all(k == "repeat" for k, _ in one), one)
+        # a word that is not in the passage nearby is still an error, also next to a repeat
+        self.assertIn("extra_word", kinds(["w1", "w2", "zz", "w3", "w4", "w5", "w6"]))
+        self.assertIn("extra_word", kinds(["w1", "w2", "w3", "w2", "w3", "zz", "w4", "w5", "w6"]))
 
 
 class SureOrAskAgain(unittest.TestCase):

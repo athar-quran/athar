@@ -1,1 +1,1 @@
-["whisper-base-ar-quran", "whisper-large-v3-turbo"]
+["quran-asr-small", "quran-fastconformer-ctc", "nvidia-fastconformer-ar", "whisper-base-ar-quran", "whisper-large-v3-turbo"]
