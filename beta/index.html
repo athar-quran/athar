@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5wrPShsx0wbdPQAcq1ih+7PDfaz3RYOj7JDHlv4os9c='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data:; media-src blob: https://cdn.islamic.network; connect-src 'self' https://cdn.islamic.network; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DET99OQ70EykQVLo3uuuQkFJj2Xw7DsBiJBcr4xnX8Q='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data:; media-src blob: https://cdn.islamic.network; connect-src 'self' https://cdn.islamic.network; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
@@ -53,7 +53,7 @@ a{color:inherit;text-decoration:none}
 :focus-visible{outline:2px solid var(--em);outline-offset:2px}
 .app{max-width:640px;margin:auto;min-height:100vh}
 .hdr{position:sticky;top:0;z-index:20;background:var(--bg);padding-top:env(safe-area-inset-top)}
-.hdr::before{content:"نسخة تجريبية v24";display:block;text-align:center;font-size:13px;padding:4px;background:var(--em);color:#1a1305}
+.hdr::before{content:"نسخة تجريبية v25";display:block;text-align:center;font-size:13px;padding:4px;background:var(--em);color:#1a1305}
 main{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
 .sheet{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .hrow{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px;min-height:60px}
@@ -387,15 +387,13 @@ body{font-family:Tajawal,-apple-system,BlinkMacSystemFont,"SF Arabic",system-ui,
 /* ===== ألوان التجويد: لون ثابت لكل حكم، على الحرف نفسه ===== */
 :root{--t0:#8f9aa6;--t1:#8f9aa6;--t2:#8f9aa6;--t3:#f2b766;--t4:#ff8c42;--t5:#ff5a5f;--t6:#ff9eb5;--t7:#e0389b;--t8:#6f9bff;--t9:#4cd07d;--t10:#b3e05a;--t11:#e3e36a;--t12:#4fc3f7;--t13:#26b5a3;--t14:#a3b8d6;--t15:#c08cff;--t16:#e3a1ff;--t17:#e3a1ff}
 :root[data-theme=light]{--t0:#8a9099;--t1:#8a9099;--t2:#8a9099;--t3:#b9741a;--t4:#c85a0c;--t5:#c62828;--t6:#c2477a;--t7:#9c1462;--t8:#1f5fd1;--t9:#1e8a49;--t10:#5f8a0f;--t11:#8a7f05;--t12:#0b7fae;--t13:#0f7f6e;--t14:#5b7190;--t15:#7b3fc4;--t16:#9c4fc0;--t17:#9c4fc0}
-.tj{font:inherit}
+::highlight(t0){color:var(--t0)}::highlight(t1){color:var(--t1)}::highlight(t2){color:var(--t2)}::highlight(t3){color:var(--t3)}::highlight(t4){color:var(--t4)}::highlight(t5){color:var(--t5)}::highlight(t6){color:var(--t6)}::highlight(t7){color:var(--t7)}::highlight(t8){color:var(--t8)}::highlight(t9){color:var(--t9)}::highlight(t10){color:var(--t10)}::highlight(t11){color:var(--t11)}::highlight(t12){color:var(--t12)}::highlight(t13){color:var(--t13)}::highlight(t14){color:var(--t14)}::highlight(t15){color:var(--t15)}::highlight(t16){color:var(--t16)}::highlight(t17){color:var(--t17)}
 .t0{color:var(--t0)}.t1{color:var(--t1)}.t2{color:var(--t2)}.t3{color:var(--t3)}.t4{color:var(--t4)}.t5{color:var(--t5)}.t6{color:var(--t6)}.t7{color:var(--t7)}.t8{color:var(--t8)}.t9{color:var(--t9)}.t10{color:var(--t10)}.t11{color:var(--t11)}.t12{color:var(--t12)}.t13{color:var(--t13)}.t14{color:var(--t14)}.t15{color:var(--t15)}.t16{color:var(--t16)}.t17{color:var(--t17)}
 .tjsw{flex:none;width:22px;height:22px;border-radius:50%;background:currentColor;margin-top:2px}
 .tjl{display:grid;gap:6px;margin:10px 0}.tjr{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .tjr .tx{display:flex;flex-direction:column;gap:2px}.tjr small{font-size:13px}.tjx{font:24px/1.8 "KFGQPC Hafs","Amiri Quran",serif;color:var(--ink)}
 .sjd{display:inline-block;font:600 11px/1 Tajawal,sans-serif;color:var(--em);border:1px solid var(--em);border-radius:8px;padding:3px 6px;margin:0 .2em;vertical-align:.6em}
-/* إخفاء الآيات والكلمات يشمل الحروف الملونة */
-.qa.hid:not(.rev) .tj,.qa.rcx .tj,.qa.rcq .w.hd .tj{color:transparent!important}
-.qa.rcq .w.hint .tj,.qa.rcq .w.unk .tj{color:inherit}
+/* إخفاء الآيات والكلمات يشمل الحروف الملونة: tjPaint لا يرسم داخل TJ_HIDE */
 /* طبقة التسميع مع التجويد: الحالة بالخلفية والخط تحت الكلمة، ولون الحروف يبقى للتجويد */
 .tjon .qa.rcq .w.ok,.tjon .qa.rcq .w.bad,.tjon .qa.rcq .w.rev{color:inherit}
 .tjon .qa.rcq .w.ok{box-shadow:0 2px 0 #4fc08199}
@@ -536,14 +534,26 @@ function loadTj(){fetch('tajweed.json').then(r=>{if(!r.ok)throw 0;return r.json(
 function tjTok(s,a){const key=s+':'+a;if(TJC.has(key))return TJC.get(key);const t=HF[s-1][a-1],r=TJ[s-1]&&TJ[s-1][a-1],c=new Int8Array(t.length).fill(-1);
  if(r)for(let i=0;i+2<r.length;i+=3)for(let k=r[i+1];k<r[i+2]&&k<t.length;k++)c[k]=r[i];
  const P=[],H=[],G=[];let i=0;while(i<t.length){let g=i;while(i<t.length&&/\s/.test(t[i]))i++;if(i>=t.length)break;G.push(t.slice(g,i));let j=i;while(j<t.length&&!/\s/.test(t[j]))j++;let h='';
-  for(let k=i;k<j;){let m=k;while(m<j&&c[m]===c[k])m++;const x=esc(t.slice(k,m));h+=c[k]<0?x:`<span class="tj t${c[k]}">${x}</span>`;k=m}P.push(t.slice(i,j));H.push(h);i=j}
+  /* الكلمة نص واحد غير مقسوم: Safari يشكّل كل عنصر لحاله، فـ span داخل الكلمة كان يفصل حروفها. الألوان مواضع (بداية،طول،حكم) يرسمها tjPaint */
+  const R=[];for(let k=i;k<j;){let m=k;while(m<j&&c[m]===c[k])m++;if(c[k]>=0)R.push((k-i)+','+(m-k)+','+c[k]);k=m}h=esc(t.slice(i,j));if(R.length)h=`<span class="tw" data-tj="${R.join(' ')}">${h}</span>`;P.push(t.slice(i,j));H.push(h);i=j}
  const o={p:P,h:H,g:G};if(TJC.size>800)TJC.clear();TJC.set(key,o);return o}
 /* المسافات كما في المصدر (بعد ۞ مسافة غير قابلة للكسر) */const qHtml=(s,a)=>{if(!tjOn())return esc(dispText(s,a));const T=tjTok(s,a);return T.h.map((h,i)=>(i?esc(T.g[i]):'')+h).join('')};
+/* رسم ألوان التجويد بـ CSS Custom Highlight API: يلوّن مقاطع من النص دون إضافة عناصر، فتبقى حروف الكلمة متصلة في كل المتصفحات.
+   المتصفح الذي لا يدعمه (Safari قبل 17.2) يعرض النص متصلاً بلا ألوان، ولا يفصل الحروف. الكلمات المخفية لا تُلوَّن. */
+const TJH=typeof CSS!=='undefined'&&!!CSS.highlights&&typeof Highlight==='function';
+const TJ_HIDE='.qa.hid:not(.rev),.qa.rcx,.qa.rcq .w.hd,.qa.rcq .w.hint,.qa.rcq .w.unk';
+function tjPaint(){if(!TJH)return;const hs=TJK.map(()=>[]);
+ for(const el of document.querySelectorAll('.tw[data-tj]')){if(el.closest(TJ_HIDE))continue;const n=el.firstChild;if(!n||n.nodeType!==3||n.nextSibling)continue;
+  for(const x of el.dataset.tj.split(' ')){const[o,l,r]=x.split(',').map(Number);if(!(r>=0&&r<hs.length)||o<0||o+l>n.length)continue;const g=document.createRange();g.setStart(n,o);g.setEnd(n,o+l);hs[r].push(g)}}
+ hs.forEach((a,i)=>CSS.highlights.set('t'+i,new Highlight(...a)))}
+/* المراقب يجمع كل تغييرات الصفحة في نداء واحد، فلا نحتاج requestAnimationFrame (يتوقف في الخلفية) */
+if(TJH)new MutationObserver(tjPaint).observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
 /* أول موضع لكل حكم في البيانات نفسها، ليُعرض مثالاً في دليل الألوان */
 function tjExample(ri){for(let s=1;s<=114;s++){const sa=TJ[s-1];for(let a=1;a<=sa.length;a++){const r=sa[a-1];for(let i=0;i+2<r.length;i+=3)if(r[i]===ri){const t=HF[s-1][a-1],T=tjTok(s,a);let pos=0,w0=-1,w1=-1;for(let w=0;w<T.p.length;w++){const at=t.indexOf(T.p[w],pos),en=at+T.p[w].length;pos=en;if(w0<0&&en>r[i+1])w0=w;if(at<r[i+2])w1=w}return {s,a,h:T.h.slice(w0,w1+1).join(' ')}}}}return null}
 function tjSheet(){const on=S.prefs.tj,ok=!!(TJ&&HF);
  sheet(tr('ألوان التجويد','Tajweed colours'),`<div class="grp"><button class="sw" id="tjT"><span>${tr('تلوين أحكام التجويد في المصحف','Colour tajweed rules in the Mushaf')}</span><i class="tg ${on?'on':''}"></i></button></div>
  ${ok?'':`<p class="mute">${tr('بيانات التجويد لم تُحمَّل بعد.','Tajweed data has not loaded yet.')}</p>`}
+ ${TJH?'':`<p class="mute">${tr('متصفحك لا يدعم تلوين الحروف دون فصلها، فيظهر المصحف بلا ألوان. حدّث النظام (iOS 17.2 أو أحدث) لتظهر الألوان.','Your browser cannot colour letters without splitting them, so the Mushaf is shown without colours. Update (iOS 17.2 or later) to see them.')}</p>`}
  <div class="tjl">${TJK.map((k,i)=>{const x=ok?tjExample(i):null;return `<div class="tjr"><i class="tjsw t${i}"></i><span class="tx"><b>${tr(TJN[i][0],TJN[i][1])}</b>${x?`<small><span class="tjx hafs-x">${x.h}</span> <span class="mute">${esc(sName(x.s))} ${num(x.a)}</span></small>`:''}</span></div>`}).join('')}</div>
  <p class="mute" style="font-size:13px;line-height:1.8">${tr('اللون على الحرف المعني نفسه. الإظهار (الحلقي والشفوي) بلا لون كما هو المعتاد. التفخيم والترقيق (الراء واللام) غير ملوّنين لأنه لا توجد لهما بيانات موثوقة مطابقة للنص بعد.','The colour is on the letter itself. Izhar has no colour. Heavy/light letters (ra, lam) are not coloured: there is no verified data for them yet.')}</p>
  <p class="mute" style="font-size:12px;line-height:1.7">${tr('مصدر الأحكام: مشروع quran-tajweed المفتوح (cpfair، رخصة CC BY 4.0)، منقولة آلياً على نص مجمع الملك فهد ومطابَقة مع مصدر ثانٍ منشور (AlQuran Cloud). الأحكام مولّدة آلياً وليست مراجَعة يدوياً من مختص، فإن رأيت خطأً فأخبرنا.','Rules: open quran-tajweed data (cpfair, CC BY 4.0), mapped onto the King Fahd Complex text and checked against a second published source (AlQuran Cloud). They are machine-generated, not reviewed by a specialist; please report mistakes.')}</p>`,
@@ -1614,7 +1624,7 @@ function vPrefs(sec){subHeader('','#home');
  <h3 class="s">${tr('التنزيلات','Downloads')}</h3><div class="grp">${row('radio',tr('القراء وتنزيل التلاوات','Reciters & downloads'),'','#reciters')}${info('tr',tr('ترجمة','Translation'),tr('لم تُضف بعد','Not added yet'))}${info('tafsir',tr('تفسير','Tafsir'),tr('التفسير الميسر — مضمّن ويعمل دون إنترنت ✓','Al-Muyassar — bundled ✓'))}</div>
  <h3 class="s">${tr('الخصوصية','Privacy')}</h3><div class="grp">${row('lock',tr('استخدام البيانات','Data usage'),'','','pData')}${IN_CLAUDE?'':row('share',tr('حفظ نسخة احتياطية من بياناتي','Back up my data'),'','','pExp')+row('hist',tr('استرجاع بياناتي من نسخة','Restore from a backup'),'','','pImp')}${tg('voiceOk',tr('السماح باستخدام المايكروفون للتلاوة','Allow microphone for recitation'))}${IN_CLAUDE?'':row('lock',tr('سياسة الخصوصية','Privacy policy'),'','privacy.html')+row('book',tr('شروط الاستخدام','Terms of use'),'','terms.html')+row('alert',tr('المساعدة والتواصل','Help & contact'),'','support.html')}${row('minus',tr('حذف جميع البيانات والتسجيلات','Delete all data'),'','','pDel','dng')}</div>
  <h3 class="s">${tr('عن أثر','About')}</h3><div class="grp">${row('star',tr('مزايا أثر (Premium)','Features (Premium)'),'','#premium')}${info('book',tr('مصادر المحتوى','Sources'),tr('نص القرآن: الرسم العثماني من مشروع Tanzil عبر Al-Quran Cloud API. التفسير الميسر: مجمع الملك فهد لطباعة المصحف الشريف. الأذكار: حصن المسلم (hisnmuslim.com).','Quran: Uthmani text from Tanzil via Al-Quran Cloud API. Tafsir: King Fahd Complex. Adhkar: Hisn al-Muslim (hisnmuslim.com).'))}</div>
- <p class="mute ctr" style="font-size:13px;margin-top:18px">أثر – ATHAR • ${tr('نسخة تجريبية v24','Test build v24')}</p>`;
+ <p class="mute ctr" style="font-size:13px;margin-top:18px">أثر – ATHAR • ${tr('نسخة تجريبية v25','Test build v25')}</p>`;
  $('#pFmt').onclick=fmtSheet;$('#pPr').onclick=wAlerts;
  $('#pLang').onclick=()=>pick(tr('اللغة','Language'),[['ar','العربية'],['en','English']],S.prefs.lang,v=>{S.prefs.lang=v;save();applyPrefs();vPrefs()});
  $('#pTheme').onclick=()=>pick(tr('المظهر','Theme'),[['dark',tr('داكن','Dark')],['light',tr('فاتح','Light')]],S.prefs.theme,v=>{S.prefs.theme=v;save();applyPrefs();vPrefs()});
