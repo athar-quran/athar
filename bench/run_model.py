@@ -14,6 +14,8 @@ import soundfile as sf
 SR = 16000
 # whisper-large is slow on a CPU runner: it gets a fixed subset (first N clips of every group/sub, by id)
 CAP = {"whisper-large-v3-turbo": 8, "whisper-base-ar-quran": 8}  # ~24 s per clip on the runner: full set would pass the 3 h limit
+# Whisper can be far slower still: stop transcribing after this many seconds and score the clips done (partial result kept)
+BUDGET_S = {"whisper-large-v3-turbo": 50 * 60, "whisper-base-ar-quran": 50 * 60}
 
 
 def load(name):
@@ -107,16 +109,25 @@ def main():
             k = (m["group"], m["sub"])
             seen[k] = seen.get(k, 0) + 1
             if seen[k] <= CAP[name]:
-                keep.append(m)
-        man = keep
+                keep.append((seen[k], m["group"], m["sub"], m["id"], m))
+        # round-robin over kinds, so a run stopped by the time budget still covers every kind of clip
+        man = [t[-1] for t in sorted(keep, key=lambda t: t[:4])]
     t0 = time.time()
     f = load(name)
     load_s = time.time() - t0
     f(np.zeros(SR, dtype=np.float32))  # warm-up
     audio_s = proc_s = 0.0
     failed = 0
-    with open(outd / f"{name}.jsonl", "w", encoding="utf-8") as o:
+    done = 0
+    budget = BUDGET_S.get(name)
+    t_start = time.time()
+    stopped = False
+    with open(outd / f"{name}.jsonl", "w", encoding="utf-8", buffering=1) as o:
         for n, m in enumerate(man):
+            if budget and time.time() - t_start > budget:
+                stopped = True
+                print(f"{name}: time budget reached after {done}/{len(man)} clips; scoring the clips done so far")
+                break
             x, sr = sf.read(data / "clips" / f"{m['id']}.wav", dtype="float32")
             t = time.perf_counter()
             try:
@@ -128,17 +139,20 @@ def main():
             audio_s += len(x) / SR
             proc_s += dt
             o.write(json.dumps({"id": m["id"], "hyp": hyp, "sec": round(dt, 4)}, ensure_ascii=False) + "\n")
-            if n % 25 == 0:
-                print(f"{name}: {n}/{len(man)} clips")
+            done += 1
+            if done % 5 == 0 or done == 1:
+                print(f"{name}: {done}/{len(man)} clips done, {time.time() - t_start:.0f} s elapsed, "
+                      f"last clip {dt:.1f} s for {len(x) / SR:.1f} s of audio")
     # latency: time to decode the last 2, 5 and 10 seconds of audio (what a server re-decodes during reading)
     lat = {}
-    longs = [m for m in man if m["group"] == "clean" and m["dur"] >= 10][:8]
+    slow = bool(budget)
+    longs = [m for m in man if m["group"] == "clean" and m["dur"] >= 10][: 3 if slow else 8]
     for win in (2, 5, 10):
         ts = []
         for m in longs:
             x, _ = sf.read(data / "clips" / f"{m['id']}.wav", dtype="float32")
             seg = x[: win * SR]
-            for _ in range(3):
+            for _ in range(1 if slow else 3):
                 t = time.perf_counter()
                 f(seg)
                 ts.append(time.perf_counter() - t)
@@ -148,7 +162,7 @@ def main():
         threads = torch.get_num_threads()
     except ImportError:
         threads = 4
-    meta = {"model": name, "clips": len(man), "failed": failed, "load_s": round(load_s, 1), "audio_s": round(audio_s, 1),
+    meta = {"model": name, "clips": done, "clips_planned": len(man), "stopped_at_budget": stopped, "failed": failed, "load_s": round(load_s, 1), "audio_s": round(audio_s, 1),
             "proc_s": round(proc_s, 1), "rtf": round(proc_s / max(audio_s, 1e-9), 4), "decode_ms": lat,
             "cpu": platform.processor() or platform.machine(), "threads": threads, "python": platform.python_version()}
     (outd / f"{name}.meta.json").write_text(json.dumps(meta, indent=1))
