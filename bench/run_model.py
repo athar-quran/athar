@@ -16,6 +16,16 @@ SR = 16000
 CAP = {"whisper-large-v3-turbo": 8, "whisper-base-ar-quran": 8}  # ~24 s per clip on the runner: full set would pass the 3 h limit
 # Whisper can be far slower still: stop transcribing after this many seconds and score the clips done (partial result kept)
 BUDGET_S = {"whisper-large-v3-turbo": 50 * 60, "whisper-base-ar-quran": 50 * 60}
+MAX_NEW = 220
+STATS = {"windows": 0, "capped": 0}  # Whisper only: 30 s windows decoded / windows that hit the token cap
+
+
+def peak_ram_mb():
+    try:
+        import resource  # Linux runner: ru_maxrss is in KiB
+        return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
+    except Exception:
+        return None
 
 
 def load(name):
@@ -74,15 +84,23 @@ def load(name):
         mid = {"whisper-base-ar-quran": "tarteel-ai/whisper-base-ar-quran", "whisper-large-v3-turbo": "openai/whisper-large-v3-turbo"}[name]
         proc = WhisperProcessor.from_pretrained(mid)
         model = WhisperForConditionalGeneration.from_pretrained(mid, torch_dtype=torch.float32).eval()  # CPU: no half precision
+        # one length limit only: the checkpoints also carry max_length (1024 / 448), which clashed with max_new_tokens
+        # and printed a warning on every call. 220 new tokens is well above the longest 30 s window of recitation.
+        model.generation_config.max_length = None
         state = {"lang": True}
 
         def gen(feats):
             if state["lang"]:
                 try:
-                    return model.generate(feats, language="ar", task="transcribe", max_new_tokens=220)
+                    ids = model.generate(feats, language="ar", task="transcribe", max_new_tokens=MAX_NEW)
                 except (ValueError, TypeError, KeyError):
                     state["lang"] = False  # old checkpoint: its own config already fixes Arabic transcription
-            return model.generate(feats, max_new_tokens=220)
+            if not state["lang"]:
+                ids = model.generate(feats, max_new_tokens=MAX_NEW)
+            STATS["windows"] += 1
+            if ids.shape[-1] >= MAX_NEW:  # hit the cap: the model was looping on repeated text
+                STATS["capped"] += 1
+            return ids
 
         def f(x):
             out = []
@@ -142,7 +160,8 @@ def main():
             done += 1
             if done % 5 == 0 or done == 1:
                 print(f"{name}: {done}/{len(man)} clips done, {time.time() - t_start:.0f} s elapsed, "
-                      f"last clip {dt:.1f} s for {len(x) / SR:.1f} s of audio")
+                      f"last clip {dt:.1f} s for {len(x) / SR:.1f} s of audio"
+                      + (f", windows {STATS['windows']} (hit token cap {STATS['capped']})" if STATS["windows"] else ""))
     # latency: time to decode the last 2, 5 and 10 seconds of audio (what a server re-decodes during reading)
     lat = {}
     slow = bool(budget)
@@ -162,9 +181,10 @@ def main():
         threads = torch.get_num_threads()
     except ImportError:
         threads = 4
-    meta = {"model": name, "clips": done, "clips_planned": len(man), "stopped_at_budget": stopped, "failed": failed, "load_s": round(load_s, 1), "audio_s": round(audio_s, 1),
+    meta = {"model": name, "clips": done, "clips_planned": len(man), "stopped_at_budget": stopped, "failed": failed, "windows": STATS["windows"], "windows_hit_cap": STATS["capped"], "load_s": round(load_s, 1), "audio_s": round(audio_s, 1),
             "proc_s": round(proc_s, 1), "rtf": round(proc_s / max(audio_s, 1e-9), 4), "decode_ms": lat,
-            "cpu": platform.processor() or platform.machine(), "threads": threads, "python": platform.python_version()}
+            "cpu": platform.processor() or platform.machine(), "threads": threads, "python": platform.python_version(),
+            "peak_ram_mb": peak_ram_mb()}
     (outd / f"{name}.meta.json").write_text(json.dumps(meta, indent=1))
     print(json.dumps(meta))
 

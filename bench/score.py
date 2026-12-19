@@ -93,6 +93,10 @@ def main():
                 if g in ("clean", "noise", "learner", "multi", "midstart"):
                     acc[("wer", "ALL")][0] += e
                     acc[("wer", "ALL")][1] += n
+                    oc = Counter(k for k, _, _ in align(said, hyp))
+                    for kind, label in (("sub", "substituted"), ("del", "deleted"), ("ins", "added")):
+                        acc[("words_" + label, "ALL")][0] += oc[kind]
+                        acc[("words_" + label, "ALL")][1] += n
                     cer["ALL"][0] += Levenshtein.distance(a, b)
                     cer["ALL"][1] += len(a)
             # 2) memorisation verdicts against the intended passage
@@ -217,6 +221,9 @@ def to_md(s):
         ("clips run", lambda r: r["meta"]["clips"]),
         ("clips failed", lambda r: r["meta"]["failed"]),
         ("load time (s)", lambda r: r["meta"]["load_s"]),
+        ("peak RAM (MB)", lambda r: r["meta"]["peak_ram_mb"]),
+        ("stopped at time budget", lambda r: r["meta"]["stopped_at_budget"]),
+        ("30 s windows / hit token cap", lambda r: f'{r["meta"]["windows"]} / {r["meta"]["windows_hit_cap"]}'),
     ])
     return "\n".join(L)
 
