@@ -2,7 +2,7 @@
 Writes summary.json and summary.md (numbers only; no audio, no learner metadata)."""
 import json
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from rapidfuzz.distance import Levenshtein
@@ -52,6 +52,8 @@ def main():
         acc = defaultdict(lambda: [0, 0])  # key -> [errors, ref_words] / [hits, total]
         cer = defaultdict(lambda: [0, 0])
         examples = []
+        diag = defaultdict(list)
+        learner_stats = defaultdict(lambda: [0, 0, Counter()])
         for r in read_jsonl(rf):
             m = man.get(r["id"])
             if not m:
@@ -81,6 +83,13 @@ def main():
             # 2) memorisation verdicts against the intended passage
             ev = detect(intended, hyp)
             errs = [(k, i) for k, i in ev if k in ERROR_KINDS]
+            if g == "learner":
+                ls = learner_stats[sub]
+                ls[0] += len(hyp)
+                ls[1] += len(intended)
+                ls[2].update(k for k, _ in errs)
+            elif errs and len(diag[(g, sub)]) < 3:
+                diag[(g, sub)].append((r["id"], errs[:4], " ".join(intended), " ".join(hyp)))
             if g in ("clean", "noise", "multi", "midstart") or (g == "learner" and sub == "correct") or sub == "hesitation":
                 key = "hesitation" if sub == "hesitation" else ("learner_correct" if g == "learner" else g)
                 acc[("false_alarm_clip", key)][0] += 1 if errs else 0
@@ -124,6 +133,12 @@ def main():
                     for k2, v in (("loc_ok", ok), ("loc_wrong", wrong), ("loc_unsure", st != "ok")):
                         acc[(k2, f"{lg}/K{K}")][0] += 1 if v else 0
                         acc[(k2, f"{lg}/K{K}")][1] += 1
+        print(f"== {name}: example verdicts with errors (studio recordings only) ==")
+        for key, items in sorted(diag.items()):
+            for cid, e, ref_t, hyp_t in items:
+                print(f"[{key[0]}/{key[1]}] {cid} {e}\n  ref: {ref_t}\n  hyp: {hyp_t}")
+        for sub, (nh, nr, kinds) in learner_stats.items():
+            print(f"[learner/{sub}] heard/expected words = {nh}/{nr}; error kinds {dict(kinds)}")
         res = {"meta": meta, "wer": {}, "cer": {}, "metrics": {}, "missed_examples": examples}
         for (kind, key), (a, b) in sorted(acc.items()):
             if kind == "wer":

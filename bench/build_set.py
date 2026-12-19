@@ -236,7 +236,7 @@ def main():
                 w0 = min(k for k in segs if k >= 2) if any(k >= 2 for k in segs) else None
                 if w0 is not None:
                     said = canon.words(toks[w0:])
-                    save(f"mid_{base}", x[cut(max(0, segs[w0][0] - 30)):], "midstart", "studio", folder, s, a, said, said, [])
+                    save(f"mid_{base}", x[before(x, segs, w0):], "midstart", "studio", folder, s, a, said, said, [])
             if n >= 15:
                 for t_i in range(2):
                     kind = MISTAKES[(n * 2 + t_i + r_i) % len(MISTAKES)]
@@ -277,8 +277,33 @@ def main():
     print("audio hours:", round(sum(m["dur"] for m in manifest) / 3600, 2))
 
 
+def before(x, segs, k):
+    """Cut point just before word k: the quietest 20 ms between the end of word k-1 and the start of word k."""
+    st = segs[k][0]
+    prev_end = segs[k - 1][1] if (k - 1) in segs else st - 150
+    lo, hi = min(prev_end, st) - 40, max(prev_end, st) + 40
+    a, b = max(0, cut(lo)), min(len(x), cut(hi))
+    fr = 320
+    if b - a < fr + 80:
+        return cut(st)
+    best, pos = None, a
+    for p in range(a, b - fr, 80):
+        en = float(np.mean(x[p:p + fr] ** 2))
+        if best is None or en < best:
+            best, pos = en, p + fr // 2
+    return pos
+
+
+def after(x, segs, k):
+    """Cut point just after word k."""
+    if (k + 1) in segs:
+        return before(x, segs, k + 1)
+    return min(len(x), cut(segs[k][1] + 60))
+
+
 def make_mistake(kind, x, toks, segs, canon, rng, pool, n):
-    """Cut real recorded words to make one deliberate memorisation mistake. Returns (wav, said_words, errs)."""
+    """Cut real recorded words to make one deliberate memorisation mistake. Returns (wav, said_words, errs).
+    Cuts are placed at the quietest point between words, so no half words are left behind."""
     ref = canon.words(toks)
     if len(ref) != len(toks):
         return None  # keep token and word positions identical
@@ -286,30 +311,28 @@ def make_mistake(kind, x, toks, segs, canon, rng, pool, n):
     if not ks:
         return None
     i = int(ks[len(ks) // 2])
-    st, en = cut(segs[i][0]), cut(segs[i][1])
+    st, en = before(x, segs, i), after(x, segs, i)
     if kind == "skip_word":
         return join(x[:st], x[en:]), ref[:i] + ref[i + 1:], [{"type": "skip_word", "pos": i}]
     if kind == "hesitation":
         return join(x[:en], silence(2.5, rng), x[en:]), ref, [{"type": "hesitation", "pos": i + 1}]
     if kind == "forgot_end":
         m = max(2, int(len(ref) * 0.6))
-        e = next((cut(segs[k][1]) for k in range(m - 1, -1, -1) if k in segs), None)
-        if e is None:
-            return None
         keep = [k for k in range(m) if k in segs]
+        if not keep:
+            return None
         last = max(keep)
-        return join(x[:e], silence(2.0, rng)), ref[:last + 1], [{"type": "forgot_end", "pos": last + 1}]
+        return join(x[:after(x, segs, last)], silence(2.0, rng)), ref[:last + 1], [{"type": "forgot_end", "pos": last + 1}]
     if kind == "repeat":
         if i - 1 not in segs:
             return None
-        s0 = cut(segs[i - 1][0])
+        s0 = before(x, segs, i - 1)
         return join(x[:en], silence(0.25, rng), x[s0:]), ref[:i + 1] + ref[i - 1:], [{"type": "repeat", "pos": i}]
     if kind == "reorder":
         if i + 1 not in segs or ref[i] == ref[i + 1]:
             return None
-        s2, e2 = cut(segs[i + 1][0]), cut(segs[i + 1][1])
-        gap = x[en:s2]
-        return join(x[:st], x[s2:e2], gap, x[st:en], x[e2:]), ref[:i] + [ref[i + 1], ref[i]] + ref[i + 2:], [{"type": "reorder", "pos": i}]
+        s2, e2 = before(x, segs, i + 1), after(x, segs, i + 1)
+        return join(x[:st], x[s2:e2], x[st:s2], x[e2:]), ref[:i] + [ref[i + 1], ref[i]] + ref[i + 2:], [{"type": "reorder", "pos": i}]
     if kind == "wrong_word":
         # a real word by the same reciter from another ayah, different from the expected word
         for j in rng.permutation(len(pool)):
@@ -321,11 +344,10 @@ def make_mistake(kind, x, toks, segs, canon, rng, pool, n):
             for k in cands:
                 w2 = canon.word(load_quran_cached()[(s2, a2)][k])
                 if w2 and w2 != ref[i] and len(w2) >= 3:
-                    donor = x2[cut(segs2[k][0]):cut(segs2[k][1])]
+                    donor = x2[before(x2, segs2, k):after(x2, segs2, k)]
                     return join(x[:st], donor, x[en:]), ref[:i] + [w2] + ref[i + 1:], [{"type": "wrong_word", "pos": i}]
         return None
     raise ValueError(kind)
-
 
 _Q = None
 
