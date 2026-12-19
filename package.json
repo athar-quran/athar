@@ -6,6 +6,7 @@
   "scripts": {
     "lint": "node tests/lint.js",
     "test:unit": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results/unit.tap tests/unit.test.js",
+    "test:data": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results/data.tap tests/data.test.js",
     "test:rules": "node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results/rules.tap tests/rules.test.mjs",
     "test:e2e": "playwright test -c tests/playwright.config.js"
   },
