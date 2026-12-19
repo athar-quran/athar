@@ -27,8 +27,11 @@ test('the app colours exactly the data ranges, keeps the source text and spacing
  let chars=0;
  for(let s=1;s<=114;s++)for(let a=1;a<=H.t[s-1].length;a++){const src=H.t[s-1][a-1],o=tjTok(s,a),want=new Array(src.length).fill(-1),r=T.t[s-1][a-1];
   for(let i=0;i+2<r.length;i+=3)for(let k=r[i+1];k<r[i+2];k++)want[k]=r[i];
-  const full=o.h.map((h,i)=>(i?o.g[i]:'')+h).join('');let pos=0;
-  for(const p of full.split(/(<span class="tj t\d+">[^<]*<\/span>)/)){if(!p)continue;const sm=p.match(/^<span class="tj t(\d+)">([^<]*)<\/span>$/),rule=sm?+sm[1]:-1,txt=un(sm?sm[2]:p);
-   for(const ch of txt){assert.strictEqual(ch,src[pos],`text ${s}:${a}@${pos}`);if(!/\s/.test(ch))assert.strictEqual(rule,want[pos],`rule ${s}:${a}@${pos}`);pos++;chars++}}
+  /* كل كلمة نص واحد: إما نص عادي، أو <span class="tw" data-tj="بداية،طول،حكم ..."> بلا أي عنصر داخلها (Safari يفصل الحروف عند حدود العناصر) */
+  let pos=0;
+  o.h.forEach((h,i)=>{if(i)for(const ch of o.g[i]){assert.strictEqual(ch,src[pos],`space ${s}:${a}@${pos}`);pos++;chars++}
+   const sm=h.match(/^<span class="tw" data-tj="([\d, ]+)">([^<]*)<\/span>$/);assert.ok(sm||!h.includes('<'),`word markup ${s}:${a}`);
+   const txt=un(sm?sm[2]:h),got=new Array(txt.length).fill(-1);if(sm){for(const x of sm[1].split(' ')){const[st,l,r]=x.split(',').map(Number);assert.ok(l>0&&st+l<=txt.length,`run ${s}:${a}`);for(let k=st;k<st+l;k++)got[k]=r}}
+   for(let k=0;k<txt.length;k++){assert.strictEqual(txt[k],src[pos],`text ${s}:${a}@${pos}`);assert.strictEqual(got[k],want[pos],`rule ${s}:${a}@${pos}`);pos++;chars++}});
   assert.strictEqual(pos,src.trimEnd().length,`length ${s}:${a}`)}
  assert.ok(chars>690000)});
