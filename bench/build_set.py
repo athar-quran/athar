@@ -28,7 +28,7 @@ from common import BASMALA_TOKENS, Canon, load_quran  # noqa: E402
 SR = 16000
 SEED = 20261219
 RECITERS = [
-    "Alafasy_128kbps", "Husary_64kbps", "Minshawy_Murattal_128kbps", "Abdurrahmaan_As-Sudais_192kbps",
+    "Alafasy_128kbps", "Husary_64kbps", "Minshawy_Murattal_128kbps", "Abdul_Basit_Murattal_64kbps",
     "Saood_ash-Shuraym_128kbps", "Abu_Bakr_Ash-Shaatree_128kbps", "Mohammad_al_Tablaway_128kbps", "Hani_Rifai_192kbps",
 ]
 UA = {"User-Agent": "athar-speech-benchmark/1.0 (research, low volume)"}
@@ -82,13 +82,18 @@ def cpfair_timings(work):
         try:
             data = json.loads(raw)
         except json.JSONDecodeError:
-            try:
-                data = [json.loads(l) for l in raw.splitlines() if l.strip()]
-            except json.JSONDecodeError:
-                print(f"::warning::cannot parse {hit[0].name}; starts with {raw[:160]!r}")
-                continue
+            data = []
+            for l in raw.splitlines():
+                try:
+                    data.append(json.loads(l.strip().rstrip(",")))
+                except json.JSONDecodeError:
+                    pass
         if isinstance(data, dict):
             data = data.get("data") or list(data.values())
+        data = [e for e in data if isinstance(e, dict) and e.get("segments")]
+        if not data:
+            print(f"::warning::no usable timing in {hit[0].name}")
+            continue
         out[folder] = {(e["surah"], e["ayah"]): e["segments"] for e in data}
     print("timing loaded for", len(out), "reciters")
     return out
