@@ -93,7 +93,8 @@ def load(name):
                     ids = gen(feats)
                 out.append(proc.batch_decode(ids, skip_special_tokens=True)[0])
             return " ".join(out)
-        return f    raise SystemExit(f"unknown model {name}")
+        return f
+    raise SystemExit(f"unknown model {name}")
 
 
 def main():
