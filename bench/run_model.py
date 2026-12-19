@@ -67,21 +67,33 @@ def load(name):
             return vocab.decode_ctc(ids)
         return f
     if name in ("whisper-base-ar-quran", "whisper-large-v3-turbo"):
-        from transformers import pipeline
+        # plain generate on 30-second windows (the pipeline's experimental chunking stalled on the old checkpoint)
+        from transformers import WhisperForConditionalGeneration, WhisperProcessor
         mid = {"whisper-base-ar-quran": "tarteel-ai/whisper-base-ar-quran", "whisper-large-v3-turbo": "openai/whisper-large-v3-turbo"}[name]
-        p = pipeline("automatic-speech-recognition", model=mid, device="cpu", torch_dtype=torch.float32)
-        state = {"kw": {"language": "ar", "task": "transcribe"}}
+        proc = WhisperProcessor.from_pretrained(mid)
+        model = WhisperForConditionalGeneration.from_pretrained(mid).eval()
+        state = {"lang": True}
+
+        def gen(feats):
+            if state["lang"]:
+                try:
+                    return model.generate(feats, language="ar", task="transcribe", max_new_tokens=220)
+                except (ValueError, TypeError, KeyError):
+                    state["lang"] = False  # old checkpoint: its own config already fixes Arabic transcription
+            return model.generate(feats, max_new_tokens=220)
 
         def f(x):
-            try:
-                return p({"raw": x, "sampling_rate": SR}, chunk_length_s=30, generate_kwargs=state["kw"])["text"]
-            except Exception:
-                if not state["kw"]:
-                    raise
-                state["kw"] = {}  # old checkpoints without language tokens in their generation config
-                return f(x)
-        return f
-    raise SystemExit(f"unknown model {name}")
+            out = []
+            for i in range(0, len(x), 30 * SR):
+                seg = x[i: i + 30 * SR]
+                if len(seg) < SR // 2:
+                    continue
+                feats = proc(seg, sampling_rate=SR, return_tensors="pt").input_features
+                with torch.inference_mode():
+                    ids = gen(feats)
+                out.append(proc.batch_decode(ids, skip_special_tokens=True)[0])
+            return " ".join(out)
+        return f    raise SystemExit(f"unknown model {name}")
 
 
 def main():
@@ -115,7 +127,7 @@ def main():
             audio_s += len(x) / SR
             proc_s += dt
             o.write(json.dumps({"id": m["id"], "hyp": hyp, "sec": round(dt, 4)}, ensure_ascii=False) + "\n")
-            if n % 100 == 0:
+            if n % 25 == 0:
                 print(f"{name}: {n}/{len(man)} clips")
     # latency: time to decode the last 2, 5 and 10 seconds of audio (what a server re-decodes during reading)
     lat = {}
