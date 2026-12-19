@@ -57,6 +57,13 @@ foreach ($p in $rep) {
   $s = $s.Replace($a, $b)
 }
 
+# iPhone launch screens (tools/make_splash.ps1) and no automatic phone-number links (prayer times, ayah numbers).
+$spl = Join-Path $Root 'web/splash/links.txt'
+if (-not (Test-Path $spl)) { throw 'web/splash/links.txt missing: run tools\make_splash.ps1 first' }
+$ic = '<link rel="icon" href="icon-192.png">'
+if (([regex]::Matches($s, [regex]::Escape($ic))).Count -ne 1) { throw 'icon link not found' }
+$s = $s.Replace($ic, $ic + "`n<meta name=`"format-detection`" content=`"telephone=no`">`n" + ([IO.File]::ReadAllText($spl, $utf8).Replace("`r", '')))
+
 # Account layer: sync.js + cloud.js are added only when a real Firebase config is supplied.
 $fb = $null
 if ($Firebase) {
@@ -121,6 +128,8 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 if (-not $Beta) { foreach ($f in 'quran.json', 'tafsir.json', 'hafs.json', 'adhkar.json') { Copy-Item (Join-Path $Root "web/$f") (Join-Path $Out $f) -Force } }
 # Tajweed colours (tools/convert_tajweed.ps1). New since v20, so the test build keeps its own copy instead of reading the parent folder.
 Copy-Item (Join-Path $Root 'web/tajweed.json') (Join-Path $Out 'tajweed.json') -Force
+New-Item -ItemType Directory -Force (Join-Path $Out 'splash') | Out-Null
+Copy-Item (Join-Path $Root 'web/splash/*.jpg') (Join-Path $Out 'splash') -Force
 
 $swSrc = Join-Path $Root 'mobile/sw.js'
 $sw = if (Test-Path $swSrc) { [IO.File]::ReadAllText($swSrc, $utf8) } else { '' }
