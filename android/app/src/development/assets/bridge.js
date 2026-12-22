@@ -21,7 +21,7 @@
     }
     start() {
       if (this._id) throw new DOMException('recognition has already started', 'InvalidStateError');
-      this._id = ++seq; live[this._id] = this;
+      this._id = ++seq; live[this._id] = this; stat.starts++;
       N.srStart(this._id, String(this.lang || 'ar-SA'), !!this.interimResults, (this.maxAlternatives | 0) || 1);
     }
     stop() { if (this._id) N.srStop(this._id); }
@@ -33,7 +33,10 @@
       this.dispatchEvent(e);
     }
   }
+  // Counts only (no words), so the emulator test can see the recitation page really used the microphone path
+  const stat = window.__atharApp.speech = { starts: 0, events: [] };
   window.__atharSR = (id, type, d) => {
+    stat.events.push(type === 'error' ? 'error:' + d : type); if (stat.events.length > 30) stat.events.shift();
     const r = live[id];
     if (!r) return;
     if (type === 'start') { r._fire('start'); r._fire('audiostart'); }
@@ -71,7 +74,9 @@
   AtharNotification.requestPermission = cb => new Promise(ok => { const i = ++nq; wait[i] = p => { ok(p); if (typeof cb === 'function') cb(p); }; N.notifRequest(i); });
   window.__atharNotif = (i, p) => { const f = wait[i]; delete wait[i]; if (f) f(p); };
   def(window, 'Notification', AtharNotification);
-  if (window.ServiceWorkerRegistration) {
-    ServiceWorkerRegistration.prototype.showNotification = function (t, o) { o = o || {}; N.notify(String(t), String(o.body || ''), String(o.tag || '')); return Promise.resolve(); };
-  }
+  const show = (t, o) => { o = o || {}; N.notify(String(t), String(o.body || ''), String(o.tag || '')); return Promise.resolve(); };
+  if (window.ServiceWorkerRegistration) ServiceWorkerRegistration.prototype.showNotification = function (t, o) { return show(t, o); };
+  // The prayer reminder waits for navigator.serviceWorker.ready. Inside the app the offline worker is not needed
+  // (the files are in the APK) and may not be running, so "ready" answers at once with the native notification.
+  if (navigator.serviceWorker) { try { Object.defineProperty(navigator.serviceWorker, 'ready', { configurable: true, get: () => Promise.resolve({ showNotification: show }) }); } catch (e) {} }
 })();
