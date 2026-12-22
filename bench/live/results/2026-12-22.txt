@@ -1,0 +1,128 @@
+Engine: quran-asr-small int8, 0.08 s of work per second of sound. Old = tracker of fd1cf3a on the same recognised words.
+Set 4 was never looked at before this run. Set 3 was new when first scored (b69470c) and then used to find two bugs, so only its first score is unbiased.
+
+SET 4 (151 clips) NEW 4b02de5
+clean                falseMistake 0/20  falsePerWord 0/259  askedAgain 2/20  reachedEnd 20/20
+find clean           right 17/20  wrong 0/20  offeredChoice 3/20
+find learner/correct right 2/40  wrong 1/40  offeredChoice 0/40
+find midstart        right 7/8  wrong 0/8  offeredChoice 0/8
+find noise           right 20/20  wrong 0/20  offeredChoice 0/20
+forgot_end           falseMistake 0/3  stoppedAtRightWord 2/3
+hesitation           falseMistake 2/4  falsePerWord 4/51  askedAgain 1/4  reachedEnd 4/4
+learner/correct      falseMistake 0/40  falsePerWord 0/130  askedAgain 0/40  reachedEnd 40/40
+learner/in_correct   flagged 3/40
+noise                falseMistake 1/20  falsePerWord 1/274  askedAgain 5/20  reachedEnd 20/20
+reorder              found 5/5  typeRight 1/5  onlyAskedAgain 0/5  otherFalse 0/5
+repeat               falseMistake 0/4  falsePerWord 0/49  askedAgain 1/4  reachedEnd 4/4
+skip_word            found 4/4  typeRight 4/4  onlyAskedAgain 0/4  otherFalse 1/4
+wrong_word           found 3/3  typeRight 1/3  onlyAskedAgain 0/3  otherFalse 0/3
+word shown after it is said (s): median 0.49 p90 0.82 | place found (s): median 7.5 p90 10.3
+word shown after it is said (s): median 0.52 p90 0.82 | place found (s): median 7.1 p90 10.2
+word shown after it is said (s): median 0.50 p90 0.78 | place found (s): median 5.2 p90 10.3
+word shown after it is said (s): median 0.50 p90 0.92 | place found (s): median 5.2 p90 9.6
+
+SET 4 OLD
+clean                falseMistake 1/20  falsePerWord 1/259  askedAgain 2/20  reachedEnd 19/20
+find clean           right 17/20  wrong 0/20  offeredChoice 3/20
+find learner/correct right 2/40  wrong 1/40  offeredChoice 0/40
+find midstart        right 7/8  wrong 0/8  offeredChoice 0/8
+find noise           right 20/20  wrong 0/20  offeredChoice 0/20
+forgot_end           falseMistake 0/3  stoppedAtRightWord 2/3
+hesitation           falseMistake 2/4  falsePerWord 4/51  askedAgain 1/4  reachedEnd 2/4
+learner/correct      falseMistake 0/40  falsePerWord 0/130  askedAgain 1/40  reachedEnd 40/40
+learner/in_correct   flagged 4/40
+noise                falseMistake 6/20  falsePerWord 8/274  askedAgain 5/20  reachedEnd 14/20
+reorder              found 3/5  typeRight 1/5  onlyAskedAgain 2/5  otherFalse 1/5
+repeat               falseMistake 0/4  falsePerWord 0/49  askedAgain 1/4  reachedEnd 4/4
+skip_word            found 4/4  typeRight 4/4  onlyAskedAgain 0/4  otherFalse 1/4
+wrong_word           found 3/3  typeRight 0/3  onlyAskedAgain 0/3  otherFalse 0/3
+
+SET 3 (259 clips) first score, b69470c
+clean                falseMistake 1/20  falsePerWord 1/294  askedAgain 2/20  reachedEnd 20/20
+find clean           right 19/20  wrong 0/20  offeredChoice 1/20
+find learner/correct right 1/28  wrong 1/28  offeredChoice 0/28
+find midstart        right 9/10  wrong 0/10  offeredChoice 0/10
+find noise           right 26/30  wrong 0/30  offeredChoice 4/30
+forgot_end           falseMistake 0/20  stoppedAtRightWord 20/20
+hesitation           falseMistake 3/20  falsePerWord 4/268  askedAgain 3/20  reachedEnd 20/20
+learner/correct      falseMistake 1/28  falsePerWord 2/86  askedAgain 0/28  reachedEnd 28/28
+learner/in_correct   flagged 0/32
+multi                falseMistake 0/5  falsePerWord 0/142  askedAgain 0/5  reachedEnd 5/5
+noise                falseMistake 2/30  falsePerWord 3/534  askedAgain 5/30  reachedEnd 30/30
+reorder              found 15/20  typeRight 2/20  onlyAskedAgain 1/20  otherFalse 7/20
+repeat               falseMistake 1/20  falsePerWord 1/330  askedAgain 7/20  reachedEnd 20/20
+skip_ayah            found 14/14  typeRight 14/14  onlyAskedAgain 0/14  otherFalse 0/14
+skip_word            found 17/20  typeRight 14/20  onlyAskedAgain 0/20  otherFalse 1/20
+wrong_word           found 16/20  typeRight 13/20  onlyAskedAgain 3/20  otherFalse 3/20
+
+SET 3 after the fix, 4b02de5
+clean                falseMistake 1/20  falsePerWord 1/294  askedAgain 2/20  reachedEnd 20/20
+find clean           right 19/20  wrong 0/20  offeredChoice 1/20
+find learner/correct right 1/28  wrong 1/28  offeredChoice 0/28
+find midstart        right 9/10  wrong 0/10  offeredChoice 0/10
+find noise           right 26/30  wrong 0/30  offeredChoice 4/30
+forgot_end           falseMistake 0/20  stoppedAtRightWord 20/20
+hesitation           falseMistake 3/20  falsePerWord 4/268  askedAgain 3/20  reachedEnd 20/20
+learner/correct      falseMistake 1/28  falsePerWord 2/86  askedAgain 0/28  reachedEnd 28/28
+learner/in_correct   flagged 0/32
+multi                falseMistake 0/5  falsePerWord 0/142  askedAgain 0/5  reachedEnd 5/5
+noise                falseMistake 2/30  falsePerWord 3/534  askedAgain 5/30  reachedEnd 30/30
+reorder              found 17/20  typeRight 3/20  onlyAskedAgain 0/20  otherFalse 7/20
+repeat               falseMistake 1/20  falsePerWord 1/330  askedAgain 7/20  reachedEnd 20/20
+skip_ayah            found 14/14  typeRight 14/14  onlyAskedAgain 0/14  otherFalse 0/14
+skip_word            found 17/20  typeRight 14/20  onlyAskedAgain 0/20  otherFalse 1/20
+wrong_word           found 17/20  typeRight 13/20  onlyAskedAgain 3/20  otherFalse 3/20
+
+SET 3 OLD
+clean                falseMistake 3/20  falsePerWord 3/294  askedAgain 2/20  reachedEnd 17/20
+find clean           right 19/20  wrong 0/20  offeredChoice 1/20
+find learner/correct right 1/28  wrong 1/28  offeredChoice 0/28
+find midstart        right 9/10  wrong 0/10  offeredChoice 0/10
+find noise           right 26/30  wrong 0/30  offeredChoice 4/30
+forgot_end           falseMistake 0/20  stoppedAtRightWord 19/20
+hesitation           falseMistake 5/20  falsePerWord 9/268  askedAgain 4/20  reachedEnd 16/20
+learner/correct      falseMistake 1/28  falsePerWord 2/86  askedAgain 0/28  reachedEnd 28/28
+learner/in_correct   flagged 1/32
+multi                falseMistake 0/5  falsePerWord 0/142  askedAgain 1/5  reachedEnd 5/5
+noise                falseMistake 3/30  falsePerWord 4/534  askedAgain 4/30  reachedEnd 27/30
+reorder              found 19/20  typeRight 3/20  onlyAskedAgain 1/20  otherFalse 5/20
+repeat               falseMistake 3/20  falsePerWord 5/330  askedAgain 8/20  reachedEnd 18/20
+skip_ayah            found 12/14  typeRight 12/14  onlyAskedAgain 2/14  otherFalse 0/14
+skip_word            found 17/20  typeRight 10/20  onlyAskedAgain 1/20  otherFalse 4/20
+wrong_word           found 17/20  typeRight 3/20  onlyAskedAgain 2/20  otherFalse 3/20
+
+SET 2 (290 clips, used for tuning) 4b02de5
+clean                falseMistake 0/25  falsePerWord 0/368  askedAgain 0/25  reachedEnd 25/25
+find clean           right 25/25  wrong 0/25  offeredChoice 0/25
+find learner/correct right 6/60  wrong 0/60  offeredChoice 0/60
+find midstart        right 12/12  wrong 0/12  offeredChoice 0/12
+find noise           right 39/45  wrong 1/45  offeredChoice 5/45
+forgot_end           falseMistake 1/20  stoppedAtRightWord 18/20
+hesitation           falseMistake 2/20  falsePerWord 5/272  askedAgain 6/20  reachedEnd 20/20
+learner/correct      falseMistake 1/60  falsePerWord 1/252  askedAgain 1/60  reachedEnd 59/60
+learner/in_correct   flagged 2/12
+multi                falseMistake 0/5  falsePerWord 0/162  askedAgain 0/5  reachedEnd 5/5
+noise                falseMistake 0/45  falsePerWord 0/772  askedAgain 4/45  reachedEnd 45/45
+reorder              found 15/20  typeRight 4/20  onlyAskedAgain 1/20  otherFalse 1/20
+repeat               falseMistake 0/20  falsePerWord 0/292  askedAgain 7/20  reachedEnd 20/20
+skip_ayah            found 11/11  typeRight 11/11  onlyAskedAgain 0/11  otherFalse 0/11
+skip_word            found 19/20  typeRight 16/20  onlyAskedAgain 0/20  otherFalse 3/20
+wrong_word           found 20/20  typeRight 15/20  onlyAskedAgain 0/20  otherFalse 2/20
+
+SET 2 OLD
+clean                falseMistake 1/25  falsePerWord 3/368  askedAgain 2/25  reachedEnd 24/25
+find clean           right 25/25  wrong 0/25  offeredChoice 0/25
+find learner/correct right 6/60  wrong 0/60  offeredChoice 0/60
+find midstart        right 12/12  wrong 0/12  offeredChoice 0/12
+find noise           right 39/45  wrong 1/45  offeredChoice 5/45
+forgot_end           falseMistake 1/20  stoppedAtRightWord 17/20
+hesitation           falseMistake 1/20  falsePerWord 2/272  askedAgain 7/20  reachedEnd 18/20
+learner/correct      falseMistake 1/60  falsePerWord 1/252  askedAgain 1/60  reachedEnd 59/60
+learner/in_correct   flagged 3/12
+multi                falseMistake 0/5  falsePerWord 0/162  askedAgain 0/5  reachedEnd 5/5
+noise                falseMistake 2/45  falsePerWord 5/772  askedAgain 4/45  reachedEnd 43/45
+reorder              found 17/20  typeRight 0/20  onlyAskedAgain 1/20  otherFalse 6/20
+repeat               falseMistake 2/20  falsePerWord 3/292  askedAgain 7/20  reachedEnd 18/20
+skip_ayah            found 7/11  typeRight 8/11  onlyAskedAgain 3/11  otherFalse 0/11
+skip_word            found 18/20  typeRight 8/20  onlyAskedAgain 1/20  otherFalse 2/20
+wrong_word           found 16/20  typeRight 4/20  onlyAskedAgain 4/20  otherFalse 3/20
