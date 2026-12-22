@@ -32,7 +32,7 @@ $WS = $WS.Replace("`r`n", "`n")
 
 $rep = @(
   @('<meta name="viewport" content="width=device-width, initial-scale=1">',
-    "<meta name=`"viewport`" content=`"width=device-width, initial-scale=1, viewport-fit=cover`">`n<link rel=`"manifest`" href=`"manifest.json`">`n<meta name=`"theme-color`" content=`"#35434f`">`n<meta name=`"apple-mobile-web-app-capable`" content=`"yes`">`n<meta name=`"mobile-web-app-capable`" content=`"yes`">`n<meta name=`"apple-mobile-web-app-status-bar-style`" content=`"black-translucent`">`n<meta name=`"apple-mobile-web-app-title`" content=`"أثر`">`n<link rel=`"apple-touch-icon`" href=`"icon-180.png`">`n<link rel=`"icon`" href=`"icon-192.png`">"),
+    "<meta name=`"viewport`" content=`"width=device-width, initial-scale=1, viewport-fit=cover`">`n<link rel=`"manifest`" href=`"manifest.json`">`n<meta name=`"theme-color`" content=`"#0e0f10`">`n<meta name=`"apple-mobile-web-app-capable`" content=`"yes`">`n<meta name=`"mobile-web-app-capable`" content=`"yes`">`n<meta name=`"apple-mobile-web-app-status-bar-style`" content=`"black-translucent`">`n<meta name=`"apple-mobile-web-app-title`" content=`"أثر`">`n<link rel=`"apple-touch-icon`" href=`"icon-180.png`">`n<link rel=`"icon`" href=`"icon-192.png`">"),
   @('.hdr{position:sticky;top:0;z-index:20;background:var(--bg)}',
     ".hdr{position:sticky;top:0;z-index:20;background:var(--bg);padding-top:env(safe-area-inset-top)}`nmain{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}`n.sheet{padding-bottom:calc(28px + env(safe-area-inset-bottom))}"),
   @('تنبيه صادق: التعرف يعتمد على خدمة عامة لتحويل الكلام إلى نص (من Claude)',
@@ -84,7 +84,7 @@ if ($Firebase) {
 # -Beta: a test build hosted under <site>/beta/. It shares the origin with production, so every storage key,
 # cache name and the app identity must differ, or the two versions would overwrite each other's data.
 if ($Beta) {
-  foreach ($k in "'athar.state", "'athar.intro", "'athar.rc'", "'athar-audio'") {
+  foreach ($k in "'athar.state", "'athar.intro", "'athar.actp", "'athar-audio'") {
     if (-not $s.Contains($k)) { throw "storage key not found: $k" }
     $s = $s.Replace($k, $k.Replace("'athar", "'athar-beta"))
   }
@@ -105,20 +105,19 @@ if ($Beta) {
   }
 }
 
-# Content-Security-Policy: only the app's own inline script (by hash) and its own files may run ('self' is needed by the
-# microphone AudioWorklet in asr/). GitHub Pages cannot send
+# Content-Security-Policy: only the app's own inline script (by hash) may run. GitHub Pages cannot send
 # custom headers, so it is a <meta>. The hash is recomputed on every build.
 $m = [regex]::Matches($s, '(?s)<script>(.*?)</script>')
 if ($m.Count -ne 1 -or ([regex]::Matches($s, '<script')).Count -ne 1) { throw 'Expected exactly one inline <script>' }
 if ($s.Contains("`r")) { throw 'index.html must use LF line endings (the CSP hash depends on it)' }
 $sha = [Security.Cryptography.SHA256]::Create()
 $hash = [Convert]::ToBase64String($sha.ComputeHash($utf8.GetBytes($m[0].Groups[1].Value)))
-$csp = "default-src 'none'; script-src 'sha256-$hash' 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data:; media-src blob: https://cdn.islamic.network; connect-src 'self' https://cdn.islamic.network; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
+$csp = "default-src 'none'; script-src 'sha256-$hash'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data:; media-src blob: https://cdn.islamic.network; connect-src 'self' https://cdn.islamic.network; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
 if ($fb) {
-  $sc = "https://apis.google.com"; $cn = ' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com'; $fr = "https://$($fb.authDomain)"
+  $sc = "'self' https://apis.google.com"; $cn = ' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com'; $fr = "https://$($fb.authDomain)"
   if ($fb.appCheckKey) { $sc += ' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/'; $cn += ' https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/'; $fr += ' https://www.google.com/recaptcha/' }
   if ($fb.emulator) { $cn += ' http://127.0.0.1:9099 http://127.0.0.1:8080'; $fr += ' http://127.0.0.1:9099' }
-  $csp = $csp.Replace("script-src 'sha256-$hash' 'self'", "script-src 'sha256-$hash' 'self' $sc").Replace("connect-src 'self'", "connect-src 'self'$cn").Replace("img-src 'self' data:", "img-src 'self' data: https://lh3.googleusercontent.com") + "; frame-src $fr"
+  $csp = $csp.Replace("script-src 'sha256-$hash'", "script-src 'sha256-$hash' $sc").Replace("connect-src 'self'", "connect-src 'self'$cn").Replace("img-src 'self' data:", "img-src 'self' data: https://lh3.googleusercontent.com") + "; frame-src $fr"
 }
 $cs = '<meta charset="utf-8">'
 if (([regex]::Matches($s, [regex]::Escape($cs))).Count -ne 1) { throw 'charset meta not found' }
@@ -132,22 +131,10 @@ Copy-Item (Join-Path $Root 'web/tajweed.json') (Join-Path $Out 'tajweed.json') -
 New-Item -ItemType Directory -Force (Join-Path $Out 'splash') | Out-Null
 Copy-Item (Join-Path $Root 'web/splash/*.jpg') (Join-Path $Out 'splash') -Force
 
-# Recitation engine (web/asr) and its runtime, ONNX Runtime Web (MIT), from node_modules at the version pinned in package.json.
-$asr = Join-Path $Out 'asr'
-New-Item -ItemType Directory -Force $asr | Out-Null
-foreach ($f in 'core.js', 'worker.js', 'mic.js', 'model.json', 'tokens.txt', 'LICENSES.txt') { Copy-Item (Join-Path $Root "web/asr/$f") (Join-Path $asr $f) -Force }
-$ort = Join-Path $Root 'node_modules/onnxruntime-web/dist'
-if (-not (Test-Path $ort)) { throw 'onnxruntime-web missing: run npm install first' }
-foreach ($f in 'ort.wasm.min.js', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm') { Copy-Item (Join-Path $ort $f) (Join-Path $asr $f) -Force }
-
 $swSrc = Join-Path $Root 'mobile/sw.js'
 $sw = if (Test-Path $swSrc) { [IO.File]::ReadAllText($swSrc, $utf8) } else { '' }
 $sw = [regex]::Replace($sw, "const C='athar-v\d+'", "const C='athar-v$CacheVersion'")
 if (-not $sw.Contains("'tajweed.json'")) { if (-not $sw.Contains("'adhkar.json',")) { throw 'sw.js CORE list not found' }; $sw = $sw.Replace("'adhkar.json',", "'adhkar.json','tajweed.json',") }
-# The engine keeps its model in its own cache (checked by SHA-256), so the service worker must not store a second copy.
-$get = "if(q.method!=='GET')return;"
-if (-not $sw.Contains($get)) { throw 'sw.js GET check not found' }
-$sw = $sw.Replace($get, "if(q.method!=='GET'||q.url.endsWith('.onnx'))return;")
 if ($Beta) {
   $sw = $sw.Replace("const C='athar-v", "const C='athar-beta-v").Replace('/^athar-v\d+$/', '/^athar-beta-v\d+$/')
   foreach ($f in 'quran.json', 'tafsir.json', 'hafs.json', 'adhkar.json', 'icon-192.png', 'icon-180.png', 'icon-512.png') { $sw = $sw.Replace("'$f'", "'../$f'") }
