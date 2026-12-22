@@ -1,3 +1,3 @@
 /* خادم ملفات محلي للاختبار فقط */
-const http=require('http'),fs=require('fs'),path=require('path'),root=path.resolve(__dirname,'../out'),T={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png'};
+const http=require('http'),fs=require('fs'),path=require('path'),root=path.resolve(__dirname,'../out'),T={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.wasm':'application/wasm','.json':'application/json; charset=utf-8','.png':'image/png'};
 http.createServer((q,r)=>{let p=path.join(root,decodeURIComponent(new URL(q.url,'http://x').pathname));if(p.endsWith(path.sep))p+='index.html';if(!p.startsWith(root)||!fs.existsSync(p)){r.writeHead(404);return r.end()}r.writeHead(200,{'Content-Type':T[path.extname(p)]||'application/octet-stream'});fs.createReadStream(p).pipe(r)}).listen(5000,'127.0.0.1');

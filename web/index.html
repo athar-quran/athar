@@ -418,7 +418,7 @@ const LOGO=(id,sz)=>`<svg viewBox="0 0 180 180" aria-hidden="true" ${sz?`style="
 $('#splashIn').innerHTML='<img src="icon-512.png" alt="" style="width:160px;height:160px;border-radius:36px">';
 
 /* ===== الحالة ===== */
-const DEF={v:1,updatedAt:0,prefs:{lang:'ar',theme:'dark',fs:26,mode:'page',hidden:false,tafsir:false,sound:true,vibrate:true,errAlert:true,sessionSound:true,hint:true,autoNext:true,rHide:true,brandSound:true,voiceOk:false,name:'',tj:true},
+const DEF={v:1,updatedAt:0,prefs:{lang:'ar',theme:'dark',fs:26,mode:'page',hidden:false,tafsir:false,sound:true,vibrate:true,errAlert:true,sessionSound:true,hint:true,autoNext:true,rHide:true,brandSound:true,voiceOk:false,name:'',tj:true,asr:''},
  marks:[],last:null,recent:[],sessions:[],mem:{},memLog:[],review:{},goals:[],plan:{daily:5,dir:'back',reviewDaily:1},groups:[],prog:{r:{},l:{}},errs:{},wr:{d:{},loc:null,m:'mwl',asr:1,adj:[0,0,0,0,0],iq:[20,15,15,10,15],pm:'p',hd:[],cu:[],al:{on:false,pre:0,snd:true,p:[1,1,1,1,1]},ct:{k:'',m:{},e:{},s:{}},tb:{n:0,g:33,t:0,l:''}}};
 const fresh=()=>JSON.parse(JSON.stringify(DEF));
 /* فحص البيانات المحفوظة قبل استخدامها: لا ندخل إلا الحقول المعروفة وبأنواعها وحدودها الصحيحة.
@@ -431,7 +431,7 @@ function merge(o){o=o&&typeof o==='object'&&!Array.isArray(o)?o:{};const s=fresh
   day=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v);
  s.updatedAt=int(o.updatedAt,0,TS,0);
  const p=obj(o.prefs);for(const k of Object.keys(DEF.prefs))if(typeof DEF.prefs[k]==='boolean'&&typeof p[k]==='boolean')s.prefs[k]=p[k];
- s.prefs.lang=one(p.lang,['ar','en'],'ar');s.prefs.theme=one(p.theme,['dark','light'],'dark');s.prefs.mode=one(p.mode,['page','text'],'page');s.prefs.fs=int(p.fs,18,44,26);s.prefs.name=str(p.name,30);
+ s.prefs.lang=one(p.lang,['ar','en'],'ar');s.prefs.theme=one(p.theme,['dark','light'],'dark');s.prefs.mode=one(p.mode,['page','text'],'page');s.prefs.fs=int(p.fs,18,44,26);s.prefs.name=str(p.name,30);s.prefs.asr=one(p.asr,['','quran','device'],'');
  s.marks=[...new Set(arr(o.marks).filter(k=>typeof k==='string'&&/^\d{1,3}:\d{1,3}$/.test(k)&&ref(k.split(':').map(Number))))];
  s.last=ref(o.last)?[o.last[0],o.last[1]]:null;s.recent=arr(o.recent).filter(ref).map(r=>[r[0],r[1]]).slice(0,6);
  s.sessions=arr(o.sessions).slice(-3000).map(obj).filter(x=>['read','tasmee','off','listen'].includes(x.type)&&ok(x.start,0,TS)).map(x=>{
@@ -439,7 +439,7 @@ function merge(o){o=o&&typeof o==='object'&&!Array.isArray(o)?o:{};const s=fresh
   if(x.type==='read')return Object.assign(b,{pages:arr(x.pages).filter(v=>ok(v,1,604)),ayahs:int(x.ayahs,0,6236,0)});
   if(!ref([x.s,x.from])||!ref([x.s,x.to]))return null;
   return Object.assign(b,{s:x.s,from:x.from,to:x.to,wordsN:int(x.wordsN,0,1e5,0),okN:int(x.okN,0,1e5,0),ayahsN:int(x.ayahsN,0,6236,0),pagesN:int(x.pagesN,0,604,0),
-   mistakes:arr(x.mistakes).slice(0,300).map(obj).filter(m=>ref([m.s,m.a])).map(m=>{const r={s:m.s,a:m.a,w:int(m.w,-1,1e4,-1),kind:one(m.kind,['wrong','missed','extra','order'],'wrong'),exp:str(m.exp,200),got:str(m.got,200)};if(typeof m.d==='string')r.d=str(m.d,200);if(m.rm)r.rm=1;return r})})}).filter(Boolean);
+   mistakes:arr(x.mistakes).slice(0,300).map(obj).filter(m=>ref([m.s,m.a])).map(m=>{const r={s:m.s,a:m.a,w:int(m.w,-1,1e4,-1),kind:one(m.kind,['wrong','missed','extra','order'],'wrong'),exp:str(m.exp,200),got:str(m.got,200)};if(typeof m.d==='string')r.d=str(m.d,200);if(m.rm)r.rm=1;if(m.fx)r.fx=1;if(ok(m.t,0,86400))r.t=m.t;return r})})}).filter(Boolean);
  const m=obj(o.mem);for(const k of Object.keys(m))if(/^\d{1,3}$/.test(k)&&ok(+k,1,114)){const v=[...new Set(arr(m[k]).filter(a=>ok(a,1,286)))].sort((x,y)=>x-y);if(v.length)s.mem[k]=v}
  /* تقدّم السور: r = آيات قُرئت، l = آيات استُمع إليها، كل آية مرة واحدة. errs = أخطاء لم تُصحَّح بعد، المفتاح "آية:كلمة" أو "آية:s" لآية متجاوزة */
  for(const w of ['r','l']){const g=obj(obj(o.prog)[w]);for(const k of Object.keys(g))if(/^\d{1,3}$/.test(k)&&ok(+k,1,114)){const v=[...new Set(arr(g[k]).filter(a=>ok(a,1,286)))].sort((x,y)=>x-y);if(v.length)s.prog[w][k]=v}}
@@ -745,7 +745,7 @@ function offForm(){const td=today(),l=S.last||[1,1],o=c=>Q.surahs.map(s=>`<optio
    R = الجلسة الجارية أو null، x = جلسة محفوظة أو null */
 function misSet(m,rm,R,x){if(rm)m.rm=1;else delete m.rm;const k=m.a+':'+m.w;if(x&&m.kind!=='extra')x.okN=Math.max(0,Math.min(x.wordsN||0,(x.okN||0)+(rm?1:-1)));if(rm)delErr(m.s,k);else if(m.kind!=='extra'&&(!R||R.cs.has(m.a)))(S.errs[m.s]||(S.errs[m.s]={}))[k]={k:m.kind==='missed'?'missed':'wrong',e:m.exp||'',g:m.got||'',t:Date.now()};save();
  if(R&&R===RC&&R.ix.has(m.a)){const i=R.ix.get(m.a)[0]+m.w,w=R.words[i];if(w&&m.kind==='extra'){w.xg=rm?'':m.got;if(rm&&R.msg==='extra')say('');paint()}else if(w){w.st=rm?'ok':'bad';if(m.kind==='order'){const z=R.words[i+1];if(z&&z.kind==='order'&&z.st!=='')z.st=rm?'ok':'bad'}if(rm&&i===R.p){R.p++;resetUtt(R.lt);say('');progress()}else{if(rm&&R.msg==='bad')say('');paint()}}}}
-function misSheet(list,R,x,title){const row=m=>{const i=list.indexOf(m);return `<div class="li mis"><button class="tx" data-mg="${i}"><b class="${m.rm?'mute':'red'}">${m.kind==='wrong'?tr('خاطئة','Wrong'):m.kind==='missed'?tr('منسية','Missed'):m.kind==='order'?tr('تقديم وتأخير','Swapped'):tr('زائدة','Extra')}</b> <small style="display:inline">${esc(sName(m.s))} ${num(m.a)}</small><span class="qtx hf">${esc(m.d||m.exp)}</span></button><button class="ic" data-mr="${i}" aria-label="${m.rm?tr('استرجاع الخطأ','Put back'):tr('حذف الخطأ','Remove mistake')}">${ic(m.rm?'plus':'minus')}</button></div>`},on=list.filter(m=>!m.rm),off=list.filter(m=>m.rm);
+function misSheet(list,R,x,title){const row=m=>{const i=list.indexOf(m);return `<div class="li mis"><button class="tx" data-mg="${i}"><b class="${m.rm?'mute':'red'}">${m.kind==='wrong'?tr('خاطئة','Wrong'):m.kind==='missed'?tr('منسية','Missed'):m.kind==='order'?tr('تقديم وتأخير','Swapped'):tr('زائدة','Extra')}</b> <small style="display:inline">${esc(sName(m.s))} ${num(m.a)}${m.t!=null?' • '+num(clock(m.t)):''}${m.fx?` • <span class="grn">${tr('صُحّحت','Corrected')} ✓</span>`:''}</small><span class="qtx hf">${esc(m.d||m.exp)}</span></button><button class="ic" data-mr="${i}" aria-label="${m.rm?tr('استرجاع الخطأ','Put back'):tr('حذف الخطأ','Remove mistake')}">${ic(m.rm?'plus':'minus')}</button></div>`},on=list.filter(m=>!m.rm),off=list.filter(m=>m.rm);
  sheet(title,`${on.length?on.map(row).join(''):`<p class="mute ctr">${tr('لا أخطاء، ما شاء الله.','No mistakes.')}</p>`}${off.length?`<details style="margin-top:14px"><summary style="min-height:44px;cursor:pointer">${tr('أخطاء محذوفة','Removed mistakes')} (${num(off.length)})</summary>${off.map(row).join('')}</details>`:''}`,()=>{
   $$('#sheetRoot [data-mr]').forEach(b=>b.onclick=()=>{const m=list[+b.dataset.mr];misSet(m,!m.rm,R,x);if(!R||R===RC)misSheet(list,R,x,title)});
   $$('#sheetRoot [data-mg]').forEach(b=>b.onclick=()=>{const m=list[+b.dataset.mg];closeSheet();if(!R)return go(`#s${m.s}-${m.a}`);if(R!==RC)return;const k=RC.ix.get(m.a)[0]+m.w;if(!wEl(k))showAt(k);const e=wEl(k);if(e){e.scrollIntoView({block:'center',behavior:'smooth'});e.animate([{outline:'2px solid var(--red)'},{outline:'2px solid transparent'}],{duration:1600})}})})}
@@ -1247,12 +1247,12 @@ function indexSheet(){const memP=s=>(S.mem[s]||[]).length/SUR(s).a.length;
   $$('#sheetRoot [data-tab]').forEach(b=>b.onclick=()=>{idxTab=b.dataset.tab;render()});$('#ixSort').onclick=()=>{idxAsc=!idxAsc;st();idxTab='s';render()};
   $$('[data-cl2]').forEach(a=>a.addEventListener('click',closeSheet));$('#ixSA').onclick=()=>{const s=+$('#ixS').value,n=SUR(s).a.length,a=+$('#ixA').value||1;if(a<1||a>n){toast(tr('عدد آيات السورة: ','Ayahs in this surah: ')+num(n));return}closeSheet();go('#s'+s+'-'+a)};$('#ixGoB').onclick=()=>{const p=+$('#ixGo').value;if(p>=1&&p<=MAXPG){closeSheet();go('#p'+p)}else toast(tr('رقم الصفحة غير صحيح','Invalid page'))}})}
 function vSearch(){subHeader(tr('البحث في القرآن','Search'),'#m');
- $('#view').innerHTML=`<input class="inp" id="sq" type="search" dir="rtl" placeholder="${tr('اكتب كلمة أو جزءاً من آية…','Type an Arabic word…')}" aria-label="${tr('بحث','Search')}"><div id="sr" style="margin-top:12px"></div>`;
+ $('#view').innerHTML=`<input class="inp" id="sq" type="search" dir="rtl" placeholder="${tr('اكتب كلمة أو جزءاً من آية…','Type an Arabic word…')}"  aria-label="${tr('بحث','Search')}"><button class="btn w" id="sqV" style="margin-top:10px">${ic('mic')} ${tr('ابحث بصوتك','Search by voice')}</button><div id="sr" style="margin-top:12px"></div>`;
  if(!NORM)NORM=Q.surahs.map(s=>s.a.map((a,i)=>norm(stripBsm(s.n,i+1,clean(a[0])))));let tt;
  const run=v=>{const q=norm(v);const o=$('#sr');if(q.length<2){o.innerHTML=v.trim()?`<p class="mute">${tr('اكتب حرفين على الأقل','At least 2 letters')}</p>`:'';return}
   const hits=[];NORM.forEach((s,i)=>s.forEach((a,j)=>{if(a.includes(q))hits.push([i+1,j+1])}));
   o.innerHTML=hits.length?`<p class="mute">${num(hits.length)} ${tr('نتيجة','results')}${hits.length>200?tr(' — تُعرض أول ٢٠٠',' — first 200'):''}</p>`+hits.slice(0,200).map(([s,a])=>`<a class="li" href="#s${s}-${a}" style="flex-direction:column;align-items:stretch"><span style="font:20px/2 'Amiri Quran',Amiri,serif" dir="rtl">${esc(ayText(s,a))}</span><small class="mute">${esc(sName(s))} • ${tr('آية','Ayah')} ${num(a)} • ${tr('صفحة','Page')} ${num(pageOf(s,a))}</small></a>`).join(''):`<div class="empty">${tr('لا توجد نتائج','No results')}</div>`};
- $('#sq').oninput=e=>{clearTimeout(tt);tt=setTimeout(()=>run(e.target.value),250)};$('#sq').focus()}
+ $('#sqV').onclick=()=>detStart(true);$('#sq').oninput=e=>{clearTimeout(tt);tt=setTimeout(()=>run(e.target.value),250)};$('#sq').focus()}
 
 /* ===== الاستماع للتلاوة ===== */
 const IN_CLAUDE=!!(window.claude&&window.claude.use);
@@ -1365,6 +1365,43 @@ function vReciters(){subHeader(tr('القراء','Reciters'),'#m');const P=auDef
    d.done=ok;const pr=$('#dProg');if(pr)pr.innerHTML=`<div class="bar"><i style="width:${a/n*100}%"></i></div><small class="mute">${num(a)}/${num(n)}</small>`}
   save();toast(ok<n?tr('تعذّر تنزيل بعض الآيات','Some ayahs failed'):tr('تم التنزيل ✓','Downloaded ✓'));if(location.hash==='#reciters')vReciters()}}
 
+/* ===== محرك أثر للتلاوة (على الجهاز) =====
+   web/asr: نموذج قرآني يعمل في Worker. واجهته نفس واجهة خدمة الجهاز (start/stop ثم partial/final)، فمحرك المتابعة تحته لا يعرف الفرق.
+   لا يُستعمل إلا إذا اختاره القارئ ونزّل نموذجه. وإذا تعذر، تبقى خدمة الجهاز كما هي. */
+const AE={cfg:null,w:null,ready:false,job:null,ctx:null,mic:null,node:null,q:null,done:null,pct:0,on:null};
+const aeCan=()=>!!AE.cfg,aeOn=()=>S.prefs.asr==='quran'&&aeCan(),aeMB=()=>Math.round(AE.cfg.bytes/1048576),vAvail=()=>!!(aeOn()||DICT);
+const vStart=()=>aeOn()?aeStart():DICT.start(),vStop=()=>AE.mic||AE.ctx?aeStop():DICT?DICT.stop():Promise.resolve();
+/* هل ملفات المحرك موجودة في هذه النسخة، والجهاز يقدر عليه؟ */
+async function aeProbe(){try{if(!(window.Worker&&window.WebAssembly&&window.AudioWorkletNode&&window.caches&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))return;const r=await fetch('asr/model.json');if(!r.ok)return;const c=await r.json();if(Number.isInteger(c.bytes)&&/^[0-9a-f]{64}$/.test(c.sha256))AE.cfg=c;/* ملفات التشغيل الصغيرة تُحفظ مع كل تحديث للتطبيق، ليبقى المحرك يعمل دون إنترنت */if(aeOn())(c.files||[]).forEach(f=>fetch('asr/'+f).catch(()=>{}));if(location.hash==='#recite'&&!RC)route()}catch(e){}}
+function aeLoad(){if(AE.ready)return Promise.resolve();if(AE.job)return AE.job;
+ return AE.job=new Promise((ok,no)=>{let w;try{w=AE.w=new Worker('asr/worker.js')}catch(e){return no(e)}
+  w.onerror=()=>no(new Error('failed'));w.onmessage=e=>{const m=e.data;
+   if(m.t==='progress'){AE.pct=m.pct;if(AE.on)AE.on(m)}
+   else if(m.t==='ready'){AE.ready=true;AE.info=m;ok()}
+   else if(m.t==='started'){(AE.q||[]).forEach(x=>w.postMessage({t:'pcm',x},[x.buffer]));AE.q=null}
+   else if(m.t==='partial')partialText(m.text,m.open,m.words.map(x=>x.conf));
+   else if(m.t==='final'){const c=m.words.map(x=>x.conf);handleText(m.text,c.length?c.reduce((a,b)=>a+b,0)/c.length:0,[],m.cont,c)}
+   else if(m.t==='stats')AE.stats=m;
+   else if(m.t==='stopped'){if(AE.done)AE.done();AE.done=null}
+   else if(m.t==='error'){if(AE.done)AE.done();AE.done=null;if(!AE.ready)no(new Error(m.why));else{aeMicOff();rcIdle(m.why==='network'?'network':'failed')}}};
+  w.postMessage({t:'load'})}).catch(e=>{AE.job=null;if(AE.w)AE.w.terminate();AE.w=null;throw e})}
+async function aeStart(){const C=window.AudioContext||window.webkitAudioContext,ctx=AE.ctx=new C();AE.q=[];/* ما يُقال أثناء التجهيز يُحفظ في الذاكرة ثم يُعالج، فلا تضيع أول كلمة */
+ try{const res=ctx.resume();const st=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:true}}).catch(e=>{throw Object.assign(e,{code:/NotAllowed|Security/.test(e.name)?'not_granted':'failed'})});
+  if(AE.ctx!==ctx){st.getTracks().forEach(t=>t.stop());return}AE.mic=st;await res;await ctx.audioWorklet.addModule('asr/mic.js');if(AE.ctx!==ctx)return;
+  const n=AE.node=new AudioWorkletNode(ctx,'athar-mic',{numberOfOutputs:0});n.port.onmessage=e=>{if(AE.q){if(AE.q.length<1500)AE.q.push(e.data)}else if(AE.w)AE.w.postMessage({t:'pcm',x:e.data},[e.data.buffer])};
+  ctx.createMediaStreamSource(st).connect(n);st.getTracks()[0].onended=()=>{if(AE.mic===st){aeStop();rcIdle('failed')}};
+  await aeLoad();if(AE.ctx!==ctx)return;AE.w.postMessage({t:'start',rate:ctx.sampleRate})}
+ catch(e){if(AE.ctx===ctx)aeMicOff();throw e}}
+function aeMicOff(){if(AE.mic)AE.mic.getTracks().forEach(t=>{t.onended=null;t.stop()});if(AE.node)AE.node.port.onmessage=null;if(AE.ctx)AE.ctx.close().catch(()=>{});AE.ctx=AE.mic=AE.node=AE.q=null}
+function aeStop(){const live=AE.ready&&AE.node&&!AE.q;aeMicOff();if(!live||!AE.w)return Promise.resolve();return new Promise(ok=>{AE.done=ok;AE.w.postMessage({t:'stop'});setTimeout(()=>{if(AE.done===ok){AE.done=null;ok()}},4000)})}
+/* التنزيل الأول بموافقة القارئ، مع نسبة ظاهرة. الفشل لا يغيّر اختياره السابق */
+function aeInstall(then){sheet(tr('محرك أثر القرآني','ATHAR recitation engine'),`<p style="line-height:2;margin-top:0">${tr('ننزّل المحرك إلى جهازك مرة واحدة. بعدها يعمل دون إنترنت.','Downloading the engine to your device once. After that it works offline.')}</p><div class="bar"><i id="aeB" style="width:0%"></i></div><p class="mute ctr" id="aeS" role="status">${num(0)}٪ ${tr('من','of')} ${num(aeMB())} ${tr('ميغابايت','MB')}</p><button class="btn w" id="aeX">${tr('إخفاء','Hide')}</button>`,()=>{$('#aeX').onclick=closeSheet});
+ AE.on=m=>{const b=$('#aeB');if(b){b.style.width=m.pct+'%';$('#aeS').textContent=m.pct<100?num(m.pct)+'٪ '+tr('من','of')+' '+num(aeMB())+' '+tr('ميغابايت','MB'):tr('أجهّز المحرك…','Preparing…')}};
+ return aeLoad().then(()=>{S.prefs.asr='quran';save();const open=!!$('#aeB');if(open)closeSheet();toast(tr('محرك أثر جاهز ✓','ATHAR engine ready ✓'));if(open&&then)then();else if(location.hash==='#recite'&&!RC)route()},e=>{const x=$('#aeS'),m={network:tr('انقطع التنزيل. تحقق من الإنترنت ثم أعد المحاولة.','Download interrupted. Check your connection and retry.'),checksum:tr('الملف الذي وصل غير سليم فلم نستعمله. أعد المحاولة.','The downloaded file was not valid, so it was not used. Retry.')}[e.message]||tr('تعذر تشغيل المحرك على هذا الجهاز. تبقى خدمة الجهاز متاحة.','The engine could not run on this device. The device service is still available.');if(x){x.textContent=m;x.classList.add('red');$('#aeX').textContent=tr('إغلاق','Close')}else toast(m)})}
+function aeCard(){if(!aeCan())return '';const on=aeOn();return `<div class="card" id="aeC"><b>${tr('محرك الاستماع','Listening engine')}</b><p class="mute" style="margin:4px 0 10px;line-height:1.8">${on?tr('محرك أثر القرآني (على جهازك، وصوتك لا يغادره)','ATHAR engine (on your device; your voice never leaves it)'):tr('خدمة الجهاز العامة. المتاح أيضاً: محرك أثر القرآني، يعمل على جهازك. تنزيل مرة واحدة: ','Device speech service. Also available: the on-device ATHAR engine. One-time download: ')+num(aeMB())+' '+tr('ميغابايت','MB')}</p><div class="row">${on?`${DICT?`<button class="btn sm" id="aeDev">${tr('استعمل خدمة الجهاز','Use device service')}</button>`:''}<button class="btn sm" id="aeDel">${tr('احذف النموذج','Delete model')}</button>`:`<button class="btn sm e" id="aeGet">${tr('استعمل محرك أثر','Use the ATHAR engine')}</button>`}</div></div>`}
+function aeWire(again){const g=$('#aeGet'),d=$('#aeDev'),x=$('#aeDel');if(g)g.onclick=()=>aeInstall();if(d)d.onclick=()=>{S.prefs.asr='device';save();again()};
+ if(x)x.onclick=()=>confirmBox(tr('حذف نموذج المحرك من الجهاز؟ يمكنك تنزيله لاحقاً.','Delete the engine model from this device?'),async()=>{S.prefs.asr=DICT?'device':'';save();if(AE.w)AE.w.terminate();AE.w=null;AE.ready=false;AE.job=null;try{await caches.delete(AE.cfg.cache)}catch(e){}toast(tr('حُذف النموذج','Model deleted'));again()})}
+
 /* ===== التسميع ===== */
 let RC=null;
 function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
@@ -1372,12 +1409,14 @@ function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return
 const wn=w=>norm(w.replace(/آ/g,'ءا').replace(/ـ[ً-ْٰ]*ٔ/g,'ء').replace(/^أ(?=[أإؤ])/,'ء')).replace(/[^ء-ي]/g,'').replace(/ا/g,'').replace(/ظ/g,'ض').replace(/[صث]/g,'س').replace(/ط/g,'ت').replace(/ذ/g,'ز');
 const sim=(a,b)=>{const n=Math.max(a.length,b.length);return n?1-lev(a,b)/n:1};
 function vRecite(){subHeader(tr('التسميع','Recitation'),'#memorize');
- const np=nextPortion(),def=S.last||[np?np.s:1,1],len0=SUR(def[0]).a.length;
+ const sv=rcSaved(),np=nextPortion(),def=S.last||[np?np.s:1,1],len0=SUR(def[0]).a.length;
   $('#view').innerHTML=`<div class="card ctr"><div class="mic" style="width:70px;height:70px">${ic('mic')}</div><h2 class="t" style="margin:12px 0 4px">${tr('اختبر حفظك','Test your memorization')}</h2><p class="mute" style="margin:0">${tr('اقرأ من حفظك، وأثر يتابع الكلمات ويكشف الكلمات المنسية والخاطئة والزائدة.','Recite from memory; ATHAR tracks missed, wrong and extra words.')}</p></div>
+  ${sv?`<div class="card" id="rsv"><b>${tr('جلسة لم تكتمل','Unfinished session')}</b><p class="mute" style="margin:4px 0 10px">${esc(sName(sv.s))} • ${tr('آيات','Ayahs')} ${num(sv.f)}–${num(sv.to)} • ${num(clock(Math.round(sv.dur)))}</p><div class="row"><button class="btn sm e" id="rsvGo">${tr('أكمل الجلسة','Continue')}</button><button class="btn sm" id="rsvNo">${tr('تجاهلها','Dismiss')}</button></div></div>`:''}${aeCard()}
   <div class="card"><div class="fld"><label for="rs">${tr('السورة','Surah')}</label><select class="inp" id="rs">${Q.surahs.map(s=>`<option value="${s.n}" ${s.n===def[0]?'selected':''}>${num(s.n)}. ${esc(sName(s.n))}</option>`).join('')}</select></div>
   <div class="row"><div class="fld" style="flex:1"><label for="rf">${tr('من آية','From')}</label><input class="inp" id="rf" type="number" min="1" max="${len0}" value="${def[1]}"></div><div class="fld" style="flex:1"><label for="rt">${tr('إلى آية','To')}</label><input class="inp" id="rt" type="number" min="1" max="${len0}" value="${Math.min(len0,def[1]+4)}"></div></div>
   <button class="btn g w" id="rgo">${tr('ابدأ التسميع','Start')}</button><button class="btn e w" id="rauto" style="margin-top:10px">${ic('mic')} ${tr('سمّع من أي مكان، وأثر يعرف السورة','Recite from anywhere')}</button>${np?`<a class="btn w" style="margin-top:10px" href="#r${np.s}-${np.from}-${np.to}">${tr('سمّع ورد اليوم',"Today's portion")}: ${esc(sName(np.s))} ${num(np.from)}–${num(np.to)}</a>`:''}</div>
-  <p class="mute" style="font-size:13px;line-height:1.8">${tr('تنبيه صادق: التعرف يعتمد على خدمة عامة لتحويل الكلام إلى نص (من Claude)، وليس على نموذج مدرّب خصيصاً على التلاوة، لذلك قد يخطئ أحياناً. وهو لا يقيّم التجويد ولا مخارج الحروف. لا يُحفظ أي تسجيل صوتي.','Honest note: uses general speech-to-text, not a recitation-trained model, so it can err. It does not judge tajweed. No audio is stored.')}</p>`;
+  <p class="mute" id="rHon" style="font-size:13px;line-height:1.8">${aeOn()?tr('محرك أثر القرآني يعمل على جهازك: صوتك لا يغادره ولا يُحفظ. قد يخطئ أحياناً، وما لا يتأكد منه يطلب إعادته ولا يحسبه خطأ. وهو يتابع الكلمات، ولا يحكم على التجويد ولا مخارج الحروف.','ATHAR recitation engine runs on your device: your voice never leaves it and is not stored. It can err; when unsure it asks you to repeat. It follows words and does not judge tajweed.'):tr('تنبيه صادق: التعرف يعتمد على خدمة عامة لتحويل الكلام إلى نص (من Claude)، وليس على نموذج مدرّب خصيصاً على التلاوة، لذلك قد يخطئ أحياناً. وهو لا يقيّم التجويد ولا مخارج الحروف. لا يُحفظ أي تسجيل صوتي.','Honest note: uses general speech-to-text, not a recitation-trained model, so it can err. It does not judge tajweed. No audio is stored.')}</p>`;
+  aeWire(vRecite);if(sv){$('#rsvGo').onclick=rcResume;$('#rsvNo').onclick=()=>{rcDrop();$('#rsv').remove()}}
   $('#rs').onchange=()=>{const len=SUR(+$('#rs').value).a.length;$('#rf').value=1;$('#rt').value=Math.min(len,5);$('#rf').max=$('#rt').max=len};
   $('#rauto').onclick=detStart;$('#rgo').onclick=()=>{const s=+$('#rs').value,len=SUR(s).a.length,f=Math.max(1,Math.min(len,+$('#rf').value||1)),to=Math.max(f,Math.min(len,+$('#rt').value||f));go(`#r${s}-${f}-${to}`)};}
 /* كلمات التسميع: المطابقة دائماً على نص Tanzil (x.n)، والعرض (x.d) من نص المجمع بخط حفص إن توفر.
@@ -1394,7 +1433,8 @@ function wordsFor(s,a){const T=[];ayText(s,a).split(/\s+/).filter(Boolean).forEa
  let D=null;const h=HF&&HF[s-1]&&HF[s-1][a-1];
  if(h){const H=[];let pre='';h.split(/\s+/).filter(Boolean).forEach(w=>{if(hasL(w)){H.push(pre?pre+' '+w:w);pre=''}else if(H.length)H[H.length-1]+=' '+w;else pre=pre?pre+' '+w:w});D=alignHafs(T,H)}
  return T.map((w,i)=>({w,d:D?D[i]:w,tz:!D,n:wn(w),a,i,st:'',hint:false,muq:i===0&&MUQ.has(s)&&(a===1||(s===42&&a===2))}))}
-const toks=t=>String(t||'').split(/\s+/).map(x=>x.normalize('NFC')).map(raw=>({raw,n:wn(raw),l:norm(raw).replace(/[^ء-ي]/g,'')})).filter(t=>t.n);
+/* c: ثقة كل كلمة إن أعطاها المحرك. low: لم تُسمع بوضوح، فلا يُبنى عليها اتهام */
+const toks=(t,c)=>String(t||'').trim().split(/\s+/).map((x,i)=>[x.normalize('NFC'),Array.isArray(c)&&c[i]<.6]).map(([raw,low])=>({raw,low,n:wn(raw),l:norm(raw).replace(/[^ء-ي]/g,'')})).filter(t=>t.n);
 /* أسماء الحروف المقطعة كما يكتبها محرك الصوت (ألف لام ميم…). السور التي تبدأ بها: لا نحكم عليها بخطأ أبداً. */
 const LETTERS=/^(الف|لام|ميم|راء?|صاد|كاف|هاء?|ياء?|عين|طاء?|سين|حاء?|قاف|نون|طاها|ياسين|طاسين|حاميم)$/;
 const MUQ=new Set([2,3,7,10,11,12,13,14,15,19,20,26,27,28,29,30,31,32,36,38,40,41,42,43,44,45,46,50,68]);
@@ -1435,7 +1475,7 @@ function isSwap(p,ts,j){const W=RC.words,x=W[p],z=W[p+1],t=ts[j],u=ts[j+1];if(!x
    غير ذلك (حرف، صوت غير مفهوم، كلمة ليست من القرآن) نتجاهله ولا نتهم القارئ */
 function isExtra(x,t){return t.n.length>=3&&!LETTERS.test(t.l)&&sim(x.n,t.n)<.6&&!!VOC&&VOC.has(t.n)}
 /* القارئ انتقل لموضع آخر في القرآن (آية متشابهة مثلاً): نبحث بكلامه من مكان الخطأ، ونقبل موضعاً واحداً واضحاً فقط */
-function farPlace(q,p){if(!QIX||q.length<4)return null;const r=detFind(q);if(!r||!r.hit)return null;const h=r.hit,x=RC.words[p];if(x&&h.s===RC.s&&Math.abs(h.a-x.a)<=1)return null;return{s:h.s,a:h.a}}
+function farPlace(q,p){const n0=q.length;q=(RC.un||[]).concat(q).slice(-24);if(!QIX||q.length<4)return null;const r=detFind(q);if(!r||!r.hit)return null;const h=r.hit,x=RC.words[p];if(x&&h.s===RC.s&&Math.abs(h.a-x.a)<=1)return null;return{s:h.s,a:h.a,k:h.k,txt:q.slice(h.j).map(t=>t.raw).join(' '),far:n0}}
 function dry(ts,judge,low){const W=RC.words;let p=RC.p0,j=0,ex=0,ev=null;const xs=[];
  if(RC.bl){const b=W[p];for(let q=0;b&&q<ts.length;q++){const m=matchAt(p,ts,q);if(m&&m.q===2&&(b.n.length>=3||ts.length<=2||(q&&W[p-1]&&same(W[p-1].n,ts[q-1].n)===2)||(ts[q+m.t]&&matchAt(p+m.k,ts,q+m.t)))){j=q;break}}}
  while(j<ts.length&&p<W.length){const t=ts[j],x=W[p],m=matchAt(p,ts,j);
@@ -1446,29 +1486,61 @@ function dry(ts,judge,low){const W=RC.words;let p=RC.p0,j=0,ex=0,ev=null;const x
   if(isSwap(p,ts,j)){if(judge)ev=low?{type:'rev',got:t.raw,n:t.n}:{type:'order',got:t.raw+' '+ts[j+1].raw};break}
   const n1=ts[j+1]&&matchAt(p,ts,j+1);if(n1&&n1.q===2){ex++;if(isExtra(x,t))xs.push({p,got:t.raw,n:t.n});j++;continue} /* صحّح نفسه فوراً، أو كلمة زائدة */
   if(!judge)break;
+  if(t.low&&!m){j++;continue}/* صوت غير واضح لا يطابق شيئاً: لا نقاطع القارئ بسببه */
   if(m){ev={type:'rev',got:t.raw,n:t.n};break}
   const f=low?0:findAhead(p,ts,j);
   if(f){ev=x.muq||(f===p+1&&x.n.length===1&&!x.rv)?{type:'rev',got:'',n:'',lost:true}:{type:'missed',to:f};break}
   if(!low&&!x.muq&&ts[j+1]&&matchAt(p+1,ts,j+1)){if(sim(x.n,t.n)>=.6){if(VOC&&!VOC.has(t.n)&&x.n[0]===t.n[0]){p++;j++;continue}ev={type:'rev',got:t.raw,n:t.n}}else ev={type:'wrong',got:t.raw,n:t.n};break}
   ev={type:'rev',got:t.raw,n:t.n};break}
  if(judge&&ev&&(ev.type==='wrong'||ev.type==='rev')&&!ev.lost){const al=farPlace(ts.slice(j),p);if(al)ev.alt=al}
- return{p,ev,ex,xs}}
+ return{p,ev,ex,xs,j,ts}}
+/* ===== القارئ أكمل بعد خطأ =====
+   RC.un: ما سُمع منذ توقفنا عند كلمة. إذا تبعها ثلاث كلمات متتالية صحيحة من مكان لاحق قريب، فالقارئ أكمل: نكمل معه،
+   ونحاسب كل كلمة بينهما وحدها. الكلمة التي سُمعت صحيحة لا تُحسب منسية، والقريبة من الصحيحة لا يُحكم عليها. */
+function runAt(k,ts,j,n){let c=0;while(c<n){const m=matchAt(k,ts,j);if(!m||m.q!==2)return null;k+=m.k;j+=m.t;c+=m.k}return{k,j}}
+function passOn(T){const W=RC.words,p=RC.p;if(T.length<3||!W[p]||W[p].muq)return null;
+ for(let j=0;j<T.length-2;j++)for(let f=p+1;f<=Math.min(p+6,W.length-3);f++){if(W[f].a>W[p].a+1)break;if(W.slice(f,f+3).reduce((a,x)=>a+x.n.length,0)<6)continue;const r=runAt(f,T,j,3);if(r)return{f,j,res:sortOut(p,f,T.slice(0,j))}}
+ /* تجاوز آية أو أكثر وأكمل: خمس كلمات متتالية في موضع واحد لا يتكرر */
+ if(T.length>=5){let o=null;for(let f=p+7;f<=Math.min(p+80,W.length-5);f++)for(let j=0;j<=T.length-5;j++)if(runAt(f,T,j,5)){if(o&&f!==o.f+j-o.j)return null;o=o||{f,j};break}if(o)return{f:o.f,j:o.j,res:sortOut(p,o.f,T.slice(0,o.j))}}return null}
+/* نطابق الكلمات [p,f) مع ما سُمع بينها (أطول تطابق بالترتيب)، ونرجع لكل كلمة: سُمعت ok، أو wrong/missed/order، أو unk */
+function sortOut(p,f,H){const W=RC.words;/* كلمات أعادها القارئ مما قبل الموضع ليست بديلاً عن شيء */H=H.filter(t=>{for(let k=Math.max(0,p-4);k<p;k++)if(same(W[k].n,t.n)===2){for(let i=p;i<f;i++)if(same(W[i].n,t.n)===2)return true;return false}return true});const n=f-p,m=H.length,L=[...Array(n+1)].map(()=>new Array(m+1).fill(0)),eq=(i,j)=>same(W[p+i].n,H[j].n)===2;
+ for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=eq(i,j)?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+ const out=[],used=new Set();let i=0,j=0,U=[],V=[];const flush=()=>{U.forEach((u,q)=>{const h=V[q];if(h===undefined)out[u]={st:'missed'};else{used.add(h);const x=W[p+u],t=H[h];out[u]=x.muq||sim(x.n,t.n)>=.6||t.n.length<2||t.low?{st:'unk'}:{st:'wrong',got:t.raw}}});U=[];V=[]};
+ while(i<n||j<m){if(i<n&&j<m&&eq(i,j)){flush();out[i]={st:'ok'};used.add(j);i++;j++}else if(j>=m||(i<n&&L[i+1][j]>=L[i][j+1]))U.push(i++);else V.push(j++)}flush();
+ /* كلمة «ناقصة» لكنها سُمعت في غير مكانها: تقديم وتأخير */out.forEach((o,u)=>{if(o.st==='ok'||o.st==='unk')return;const h=H.findIndex((t,q)=>same(W[p+u].n,t.n)===2&&W[p+u].n.length>1);if(h>=0&&out.some((v,z)=>v.st==='ok'&&Math.abs(z-u)===1)){o.st='order';o.got=H.slice(Math.max(0,h-1),h+1).map(t=>t.raw).join(' ')}
+  /* حرف واحد (و، ف…) يسقط من محرك الصوت كثيراً: لا نحكم */else if(o.st==='missed'&&W[p+u].n.length<2)o.st='unk'});return out}
+function applyRes(p,res){let bad=0;res.forEach((o,i)=>{const x=RC.words[p+i];if(o.st==='ok'){if(x.st!=='bad'){x.st='ok';x.hint=false}}else if(o.st==='unk'){if(x.st!=='bad')x.st='unk'}else{if(x.st!=='bad')bad++;flag(x,o.st,o.got||'')}});return bad}
+/* يحكم على كلام اكتمل. يرجع true إذا انتقلت الجلسة لموضع آخر. all=false: المؤكد فقط */
+function judge(r,low,all){for(let g=0;g<6;g++){if(r.p<RC.p)return null;const T=(r.p>RC.p?[]:RC.un||[]).concat(r.ts.slice(r.j));
+  if(r.p===RC.p&&!r.ev&&!T.length)return false;const mv=r.p>RC.p;
+  const p0=RC.p;RC.p=r.p;let o=r.ev?passOn(T):null;
+  /* يبدو أن كلمات سقطت: إن كانت كلها سُمعت أو غير مؤكدة، فلا خطأ ونكمل */if(!o&&r.ev&&r.ev.type==='missed'){const h=mv?0:(RC.un||[]).length;r.ev.res=sortOut(r.p,r.ev.to,T.slice(0,h));if(!r.ev.res.some(x=>x.st!=='ok'&&x.st!=='unk'))o={f:r.ev.to,j:h,res:r.ev.res}}RC.p=p0;
+  if(!o&&!all&&r.ev&&r.ev.type==='rev')return null;
+  if(advance(r.p)){say('');RC.un=[]}RC.extra+=r.ex;applyXs(r.xs,low);
+  if(!o){if(r.ev){if(canHop(r.ev.alt))return r.ev.alt;
+   /* بداية لا تطابق الموضع المفتوح: قد يكون يقرأ من سورة أخرى، فننتظر كلمات أكثر قبل أي رسالة */if(aeOn()&&T.length<6&&!RC.hopped&&r.ev.type==='rev'&&!RC.words.some(x=>x.st==='ok')){RC.un=T;return false}applyEv(r.ev,low);RC.un=T.slice(-24)}return false}
+  const n=applyRes(RC.p,o.res);RC.lh=-1;RC.p=o.f;RC.un=[];say('');if(n){const x=RC.words.slice(RC.p-o.res.length,RC.p).find(x=>x.st==='bad');passSay(x)}
+  RC.p0=RC.p;RC.bl=false;r=dry(T.slice(o.j),true,low)}return false}
+/* تنبيه بلا إيقاف: القارئ مستمر، فنعرض الخطأ قليلاً ونتابع معه */
+function passSay(x){if(!x)return;beep(220,.18);haptic();say('pass',x);const r=RC;setTimeout(()=>{if(RC===r&&r.msg==='pass')say('')},6000)}
 /* جلسة كلام جديدة تبدأ من موضع القارئ الحالي؛ tb = كم كلمة من الكلام الجاري استُهلكت قبل الآن */
 function resetUtt(tb){RC.p0=RC.p;RC.tb=tb||0;const x=RC.words[RC.p];RC.bl=!!(x&&(x.st==='bad'||x.st==='rev'));clearTimeout(RC.t1);clearTimeout(RC.t2)}
-function advance(to){if(to<=RC.p)return false;for(let k=RC.p;k<to;k++){const x=RC.words[k];if(x.err)x.fixed=true;x.st='ok';x.self=false;x.hint=false}RC.p=to;RC.lh=to-1;return true}
+function advance(to){if(to<=RC.p)return false;for(let k=RC.p;k<to;k++){const x=RC.words[k];if(x.err){x.fixed=true;const m=RC.mistakes.find(m=>m.a===x.a&&m.w===x.i&&m.kind!=='extra');if(m)m.fx=1}x.st='ok';x.self=false;x.hint=false}RC.p=to;RC.lh=to-1;return true}
 /* الكلمات الزائدة لا توقف القارئ: تُسجَّل خطأً (مرة واحدة لكل موضع) وتظهر علامة + قبل الكلمة التي بعدها */
-function applyXs(xs,low){if(low||!xs||!xs.length)return;let x0=null;for(const e of xs){const x=RC.words[e.p],key=e.p+':'+e.n;if(!x||RC.xk.has(key))continue;RC.xk.add(key);x.xg=e.got;x0=x;RC.mistakes.push({s:RC.s,a:x.a,w:x.i,kind:'extra',exp:x.w,d:x.d,got:e.got})}
+function applyXs(xs,low){if(low||!xs||!xs.length)return;let x0=null;for(const e of xs){const x=RC.words[e.p],key=e.p+':'+e.n;if(!x||RC.xk.has(key))continue;RC.xk.add(key);x.xg=e.got;x0=x;RC.mistakes.push({s:RC.s,a:x.a,w:x.i,kind:'extra',exp:x.w,d:x.d,got:e.got,t:rcSec()})}
  if(x0){beep(220,.12);if(!RC.msg){say('extra',x0);const r=RC;setTimeout(()=>{if(RC===r&&r.msg==='extra')say('')},4000)}}}
 /* أفضل قراءة من بدائل محرك الصوت: الأبعد تقدماً، ثم الأقل اتهاماً */
 function bestOf(lists,judge,low){const rank=e=>!e?0:e.type==='rev'?1:2;let b=null;for(const l of lists){const r=dry(l.slice(RC.tb),judge,low);if(!b||r.p>b.p||(r.p===b.p&&rank(r.ev)<rank(b.ev)))b=r}return b}
-function partialText(text){if(DET)return detFeed(text,false);if(!RC||!RC.run)return;const ts=toks(text);RC.lt=ts.length;RC.ltx=ts;const e=$('#rpart');if(e)e.textContent=ts.slice(-6).map(t=>t.raw).join(' ');
+/* open: القارئ ما زال ينطق آخر كلمة (مدّ طويل مثلاً)، فلا نحكم عليها قبل أن تنتهي */
+function partialText(text,open,c){if(DET)return detFeed(text,false);if(!RC||!RC.run)return;const ts=toks(text,c);RC.ltx=open?ts.slice(0,-1):ts;RC.lt=RC.ltx.length;const e=$('#rpart');/* محرك أثر يعيد كتابة كلماته الجزئية كل لحظة: لا نعرض كلاماً لم يثبت */if(e&&!aeOn())e.textContent=ts.slice(-6).map(t=>t.raw).join(' ');
  if(!ts.length)return;
  /* أسمعك الآن؛ وإذا توقف الكلام الجزئي قليلاً: أتحقق من الكلمات، ثم نعود للاستماع */
  RC.heard=Date.now();phase('hear');clearTimeout(RC.t3);const r0=RC;RC.t3=setTimeout(()=>{if(RC===r0&&r0.run&&r0.ph==='hear'){phase('check');r0.t3=setTimeout(()=>{if(RC===r0&&r0.ph==='check')phase('listen')},2200)}},700);
- const r=dry(ts.slice(RC.tb),false);if(advance(r.p)){say('');progress()}
+ const r=dry(ts.slice(RC.tb),false);if(advance(r.p)){say('');RC.un=[];progress()}
+ else if(RC.ltx.length-RC.tb>=3){/* متوقفون عند كلمة والقارئ مستمر: لا ننتظر سكوته */const q=dry(RC.ltx.slice(RC.tb),true);if(q.ev&&q.p===RC.p&&passOn((RC.un||[]).concat(q.ts.slice(q.j)))&&judge(q,false,false)===false){resetUtt(RC.lt);progress()}}
  /* لا ننتظر النتيجة النهائية (تتأخر على الآيفون حتى يسكت القارئ): إذا ثبت الكلام نحكم على المؤكد أولاً، ثم على غير الواضح */
  clearTimeout(RC.t1);clearTimeout(RC.t2);const rc=RC;RC.t1=setTimeout(()=>{if(RC===rc)settle(false)},1200);RC.t2=setTimeout(()=>{if(RC===rc)settle(true)},2600)}
-function settle(all){if(!RC||!RC.run||!RC.ltx)return;const r=dry(RC.ltx.slice(RC.tb),true);if(!r.ev||r.p<RC.p||(!all&&r.ev.type==='rev'))return;advance(r.p);applyXs(r.xs,false);applyEv(r.ev,false);resetUtt(RC.lt);progress()}
+function settle(all){if(!RC||!RC.run||!RC.ltx)return;const r=dry(RC.ltx.slice(RC.tb),true);if(!r.ev||r.p<RC.p)return;const h=judge(r,false,all);if(h===null)return;if(h)return void hop(h,RC.lt);resetUtt(RC.lt);progress()}
 /* ===== التعرف التلقائي على موضع التلاوة =====
    القارئ يبدأ من أي مكان. نقارن أول ما يُسمع بكل كلمات القرآن (بالتطبيع نفسه الذي يستعمله محرك المتابعة)،
    ولا نقرر إلا إذا تميّز موضع واحد بوضوح. الآيات المتكررة نعرضها على القارئ ليختار، ولا نخمّن. */
@@ -1484,19 +1556,19 @@ function detFind(q){buildQix();if(!QIX||q.length<3)return null;const seen=new Ma
  const second=c.find(x=>x.sc<top),gap=second?top-second.sc:top;
  if(uniq.length===1&&top>=4&&gap>=2)return{hit:uniq[0]};
  /* نعرض الخيارات فقط بعد ٦ كلمات متطابقة على الأقل، حتى لا نقاطع القارئ مبكراً */if(uniq.length>1&&top>=6)return{choices:uniq.slice(0,6)};return null}
-function detStart(){if(!DICT){toast(tr('التعرف على الصوت غير متاح في هذا المتصفح. افتح أثر من Chrome أو Safari.','Voice recognition is unavailable in this browser.'));return}
- if(!S.prefs.voiceOk)return voiceAsk(detStart);if(RC)endRecite(false);auStop();setTimeout(buildQix,0);
- DET={t:Date.now(),fin:'',last0:S.last?S.last.slice():null};sheet(tr('سمّع من أي مكان','Recite from anywhere'),`<p style="line-height:2;margin-top:0">${tr('ابدأ القراءة من حفظك من أي سورة. بعد كلمات قليلة سيعرف أثر السورة والآية ويتابعك.','Start reciting from memory. After a few words ATHAR finds the surah and ayah and follows you.')}</p><div class="card ctr"><div class="mic live" style="width:64px;height:64px;margin:auto">${ic('mic')}</div><p class="mute" id="dSt" role="status" aria-live="polite">${tr('أستمع إليك…','Listening…')}</p><p class="qtx" id="dTx" style="min-height:1.6em"></p></div><button class="btn w" id="dNo">${tr('إلغاء','Cancel')}</button>`,()=>{$('#dNo').onclick=detCancel});
+function detStart(find){find=find===true;if(!vAvail()){toast(tr('التعرف على الصوت غير متاح في هذا المتصفح. افتح أثر من Chrome أو Safari.','Voice recognition is unavailable in this browser.'));return}
+ if(!S.prefs.voiceOk)return voiceAsk(()=>detStart(find));if(RC)endRecite(false);auStop();setTimeout(buildQix,0);
+ DET={t:Date.now(),fin:'',find,last0:S.last?S.last.slice():null};sheet(find?tr('ابحث بصوتك','Search by voice'):tr('سمّع من أي مكان','Recite from anywhere'),`<p style="line-height:2;margin-top:0">${find?tr('اقرأ آية أو جزءاً منها، وأثر يفتح موضعها في المصحف.','Recite an ayah or part of it and ATHAR opens its place in the Mushaf.'):tr('ابدأ القراءة من حفظك من أي سورة. بعد كلمات قليلة سيعرف أثر السورة والآية ويتابعك.','Start reciting from memory. After a few words ATHAR finds the surah and ayah and follows you.')}</p><div class="card ctr"><div class="mic live" style="width:64px;height:64px;margin:auto">${ic('mic')}</div><p class="mute" id="dSt" role="status" aria-live="polite">${tr('أستمع إليك…','Listening…')}</p><p class="qtx" id="dTx" style="min-height:1.6em"></p></div><button class="btn w" id="dNo">${tr('إلغاء','Cancel')}</button>`,()=>{$('#dNo').onclick=detCancel});
  DET.tt=setTimeout(()=>{if(DET)detFail(tr('لم أتعرف على الموضع. اقرأ آية كاملة بوضوح، أو اختر السورة من القائمة.','Could not find the place. Recite a full ayah clearly, or choose the surah.'))},30000);
- let pr;try{pr=DICT.start()}catch(e){pr=Promise.reject(e)}Promise.resolve(pr).catch(e=>detIdle(/not_granted/.test(String((e&&(e.code||e.reason||e.message))||e))?'not_granted':'failed'))}
-function detStop(){if(!DET)return;clearTimeout(DET.tt);DET=null;try{DICT.stop()}catch(e){}}
+ let pr;try{pr=vStart()}catch(e){pr=Promise.reject(e)}Promise.resolve(pr).catch(e=>detIdle(/not_granted/.test(String((e&&(e.code||e.reason||e.message))||e))?'not_granted':'failed'))}
+function detStop(){if(!DET)return;clearTimeout(DET.tt);DET=null;try{vStop()}catch(e){}}
 function detCancel(){detStop();closeSheet()}
 function detFail(m){detStop();const e=$('#dSt');if(e){e.textContent=m;e.classList.add('red');const b=$('#dNo');if(b)b.textContent=tr('إغلاق','Close')}else toast(m)}
-function detIdle(why){if(!DET)return;if(why==='stopped'){try{DICT.start()}catch(e){detFail(tr('تعذر بدء الميكروفون، حاول مرة أخرى.','Could not start the microphone.'))}return}
+function detIdle(why){if(!DET)return;if(why==='stopped'){try{vStart()}catch(e){detFail(tr('تعذر بدء الميكروفون، حاول مرة أخرى.','Could not start the microphone.'))}return}
  detFail({not_granted:tr('لم يُسمح بالميكروفون. اسمح به من إعدادات الجهاز ثم حاول مجدداً.','Microphone not allowed.'),network:tr('التعرف على الصوت يحتاج اتصالاً بالإنترنت.','Voice recognition needs an internet connection.')}[why]||tr('تعذر بدء الميكروفون، حاول مرة أخرى.','Could not start the microphone.'))}
 /* كل نص يصل من محرك الصوت أثناء البحث: النهائي يُجمع، والجزئي يُضاف إليه */
 /* ما يُقال أثناء الاختيار يُحفظ أيضاً، ليُتابَع من الموضع المختار بلا إعادة */
-function detFeed(text,fin){if(!DET)return;const prev=DET.fin,full=(prev+' '+(text||'')).trim();if(fin){DET.fin=full;DET.cur=''}else DET.cur=text||'';if(DET.wait)return;const q=toks(full),e=$('#dTx');if(e)e.textContent=q.slice(-8).map(t=>t.raw).join(' ');
+function detFeed(text,fin){if(!DET)return;const prev=DET.fin,full=(prev+' '+(text||'')).trim();if(fin){DET.fin=full;DET.cur=''}else DET.cur=text||'';if(DET.wait)return;const q=toks(full),e=$('#dTx');if(e&&(fin||!aeOn()))e.textContent=q.slice(-8).map(t=>t.raw).join(' ');
  const r=detFind(q);if(!r)return;if(r.hit)return detGo(r.hit,prev,text||'',fin);
  /* أكثر من موضع: الميكروفون يبقى يعمل، والقارئ يختار */
  clearTimeout(DET.tt);DET.wait=true;sheet(tr('هذه الكلمات في أكثر من موضع','These words appear in several places'),`<p class="mute" style="margin-top:0">${tr('اختر الموضع الذي تقرأ منه، ثم أكمل القراءة:','Choose where you are reciting from, then continue:')}</p>${r.choices.map((c,i)=>`<button class="ri" data-dc="${i}"><span class="tx">${esc(sName(c.s))} • ${tr('آية','Ayah')} ${num(c.a)}</span><span class="chev">‹</span></button>`).join('')}<button class="btn w" id="dNo" style="margin-top:10px">${tr('إلغاء','Cancel')}</button>`,()=>{$('#dNo').onclick=detCancel;$$('[data-dc]').forEach(b=>b.onclick=()=>{const c=r.choices[+b.dataset.dc];detGo(c,DET.fin,DET.cur||'',false,true)})})}
@@ -1508,23 +1580,30 @@ function detRun(c,auto){if(!RC)return;RC.start=Date.now();RC.seg=RC.lastProg=Dat
  const d=document.createElement('div');d.className='rmsg';d.id='rdet';d.innerHTML=`<span>${auto?tr('عرفت الموضع: ','Found: '):tr('الموضع: ','Place: ')}<b class="gld">${esc(sName(c.s))} • ${tr('آية','Ayah')} ${num(c.a)}</b></span> <button class="btn sm" id="rdetNo">${tr('ليس هذا الموضع','Wrong place')}</button>`;const pn=$('#rcp');if(pn)pn.insertBefore(d,pn.firstChild);
  $('#rdetNo').onclick=detWrong;const r=RC;setTimeout(()=>{if(RC===r&&r.hold){r.hold=false;const x=$('#rdet');if(x)x.remove();commitRC()}},15000)}
 /* موضع خاطئ: نلغي الجلسة بلا أي أثر على التقدم أو الأخطاء، ونعيد البحث */
+/* القارئ بدأ من سورة أخرى غير المفتوحة: إذا لم يقرأ شيئاً صحيحاً هنا بعد، والموضع الآخر واحد وواضح، ننتقل إليه والميكروفون يعمل.
+   أما إذا كان قد قرأ من الموضع الحالي فلا ننتقل وحدنا: نعرض زراً، والقرار له. */
+const canHop=al=>!!(al&&RC&&RC.run&&!RC.hopped&&!RC.words.some(x=>x.st==='ok'));
+function hop(al,used,force){if(!al||!(force||canHop(al)))return false;const r=RC,l0=S.last?S.last.slice():null,run=r.run;closeSeg();if(!r.words.some(x=>x.st==='ok')){r.start=null;r.ix=new Map()}r.run=false;endRecite(false);
+ detOpen(al,al.k);if(!RC)return true;RC.last0=l0;RC.hopped=!force;if(!run)return true;detRun(al,true);const q=toks(al.txt),d=dry(q,false);if(advance(d.p))say('');resetUtt(used);progress();return true}
 function detWrong(){const r=RC;if(!r)return;r.ix=new Map();r.start=null;endRecite(false);S.last=r.last0;save();detStart()}
-function detGo(c,prev,text,fin,picked){clearTimeout(DET.tt);const l0=DET.last0;DET=null;closeSheet();detOpen(c,c.k);if(!RC)return;RC.last0=l0;detRun(c,!picked);
+function detGo(c,prev,text,fin,picked){clearTimeout(DET.tt);const l0=DET.last0,find=DET.find;DET=null;closeSheet();if(find){vStop();return go('#s'+c.s+'-'+c.a)}detOpen(c,c.k);if(!RC)return;RC.last0=l0;detRun(c,!picked);
  /* ما قيل قبل موضع البداية لا يُحكم عليه؛ ونكمل النص من حيث بدأ القارئ حتى لو بدأ في جملة سابقة */
  const pl=toks(prev).length;if(c.j<pl){resetUtt(c.j);handleText(prev,1,[]);if(fin)handleText(text,1,[]);else partialText(text)}else{resetUtt(c.j-pl);if(fin)handleText(text,1,[]);else partialText(text)}}
-function handleText(text,conf,alts){if(DET)return detFeed(text,true);if(!RC||!RC.run)return;const low=conf>0&&conf<.45,lists=[text,...(Array.isArray(alts)?alts.slice(0,4):[])].map(toks).filter(l=>l.length);RC.ltx=null;RC.lt=0;
+/* cont: المقطع نفسه مستمر (المحرك ثبّت أول كلماته فقط)، فما حُكم عليه من بقيته لا يُحكم عليه مرتين */
+function handleText(text,conf,alts,cont,c){if(DET)return detFeed(text,true);if(!RC||!RC.run)return;const low=conf>0&&conf<.45,lists=[text,...(Array.isArray(alts)?alts.slice(0,4):[])].map((t,i)=>toks(t,i?null:c)).filter(l=>l.length),left=cont&&lists.length?Math.max(0,RC.tb-lists[0].length):0;RC.ltx=null;RC.lt=0;
  if(lists.length){let r=bestOf(lists,true,low);while(r.p>=RC.words.length&&S.prefs.autoNext&&extendRC())r=bestOf(lists,true,low);
-  if(r.p>=RC.p){if(advance(r.p))say('');RC.extra+=r.ex;applyXs(r.xs,low);if(r.ev)applyEv(r.ev,low)}}
- if(lists.length)RC.heard=Date.now();clearTimeout(RC.t3);resetUtt(0);if(RC){phase('listen');progress()}}
+  if(r.p>=RC.p){const h=judge(r,low,true);if(h){hop(h,0);return}}}
+ if(lists.length)RC.heard=Date.now();clearTimeout(RC.t3);resetUtt(left);if(RC){phase('listen');progress()}}
 /* وقوف عند الكلمة: أحمر إن تأكد الخطأ، ذهبي إن لم يتأكد */
 function applyEv(ev,low){const x=RC.words[RC.p];if(!x)return;x.alt=ev.alt||null;if(x.st==='bad'){say('bad',x);return}
  if(ev.type==='rev'){x.rv=(x.rv||0)+1;const twice=x.rv>1&&!low&&!x.muq&&!x.low&&(ev.lost?x.lost:ev.n&&x.hn&&sim(x.hn,ev.n)>=.8);x.hn=ev.n;x.low=low;x.lost=!!ev.lost;
   if(!twice){x.st='rev';x.got=ev.got;say('rev',x);return}ev={type:ev.lost?'missed':'wrong',to:RC.p+1,got:ev.got}}
  if(ev.type==='wrong'){flag(x,'wrong',ev.got);say('bad',x)}
  else if(ev.type==='order'){flag(x,'order',ev.got);const z=RC.words[RC.p+1];if(z){z.st='bad';z.kind='order';z.got='';z.err=true}say('bad',x)}/* خطأ واحد في السجل للكلمتين */
- else{const sk=RC.words.slice(RC.p,ev.to);sk.forEach(y=>flag(y,'missed',''));const full=[...new Set(sk.map(y=>y.a))].filter(a=>{const[b,e]=RC.ix.get(a);return b>=RC.p&&e<=ev.to});say(full.length?'skip':'bad',x,full)}
+ else{const sk=RC.words.slice(RC.p,ev.to);if(ev.res)applyRes(RC.p,ev.res);else sk.forEach(y=>flag(y,'missed',''));const full=[...new Set(sk.map(y=>y.a))].filter(a=>{const[b,e]=RC.ix.get(a);return b>=RC.p&&e<=ev.to});say(full.length?'skip':'bad',x,full)}
  beep(220,.18);haptic()}
-function flag(x,kind,got){x.st='bad';x.kind=kind;x.got=got;if(x.err)return;x.err=true;RC.mistakes.push({s:RC.s,a:x.a,w:x.i,kind,exp:x.w,d:x.d,got})}
+const rcSec=()=>RC?RC.dur+(RC.seg?Math.round((Date.now()-RC.seg)/1000):0):0;
+function flag(x,kind,got){x.st='bad';x.kind=kind;x.got=got;if(x.err)return;x.err=true;RC.mistakes.push({s:RC.s,a:x.a,w:x.i,kind,exp:x.w,d:x.d,got,t:rcSec()})}
 
 /* ===== وضع التلاوة داخل صفحة المصحف ===== */
 const inMushaf=h=>/^(|m|p\d+|s\d+(-\d+)?)$/.test(h);
@@ -1534,8 +1613,8 @@ function startRecite(s,f,to,mic){if(!SUR(s))return go('#recite');const len=SUR(s
  d.innerHTML=`<div class="rmsg" id="rmsg" role="status" aria-live="polite"></div><div class="rrow"><span class="rtime" id="rtime" role="timer"><i></i><em id="rtl"></em><b>${num('00:00')}</b></span></div><div class="rctl">
   <button class="rb" id="rErr" aria-label="${tr('الأخطاء','Mistakes')}">${ic('alert')}<small id="rErrN"></small></button><button class="rb ${RC.hide?'on':''}" id="rHide" aria-label="${tr('إخفاء الكلمات','Hide words')}">${ic('eye')}</button>
   <button class="rb" id="rMore" aria-label="${tr('خيارات التلاوة','Recitation options')}">${ic('menu')}</button><button class="rb" id="rEnd" aria-label="${tr('إنهاء التلاوة وعرض النتيجة','Finish and show result')}">${ic('x')}</button><button class="mic" id="rmic" aria-label="${tr('بدء التلاوة','Start')}">${ic('mic')}</button></div>`;document.body.appendChild(d);
- $('#rErr').onclick=showRecErrors;$('#rHide').onclick=e=>{RC.hide=!RC.hide;RC.hid=RC.start?RC.hid&&RC.hide:RC.hide;S.prefs.rHide=RC.hide;save();e.currentTarget.classList.toggle('on',RC.hide);decor()};$('#rMore').onclick=recMenu;$('#rEnd').onclick=()=>endRecite(true);$('#rmic').onclick=micClick;
- RC.tick=setInterval(tickRC,1000);say('');decor();if(!wEl(0))showAt(0);follow(true);setTimeout(loadVoc,60);setTimeout(buildQix,400);if(mic)micClick()}
+ $('#rErr').onclick=showRecErrors;$('#rHide').onclick=e=>{RC.hide=!RC.hide;RC.hid=RC.start?RC.hid&&RC.hide:RC.hide;S.prefs.rHide=RC.hide;save();e.currentTarget.classList.toggle('on',RC.hide);decor()};$('#rMore').onclick=recMenu;$('#rEnd').onclick=async()=>{const r=RC;if(r&&r.run&&aeOn())await stopDict();if(RC===r)endRecite(true)};$('#rmic').onclick=micClick;
+ RC.tick=setInterval(tickRC,1000);say('');decor();if(!wEl(0))showAt(0);follow(true);setTimeout(loadVoc,60);setTimeout(buildQix,400);if(aeOn())aeLoad().catch(()=>{});if(mic)micClick()}
 function addAyahs(f,to){for(let a=f;a<=to;a++){const b=RC.words.length;RC.words.push(...wordsFor(RC.s,a));RC.ix.set(a,[b,RC.words.length])}}
 function extendRC(){if(!RC)return false;const len=SUR(RC.s).a.length;if(RC.to>=len)return false;const f=RC.to+1;RC.to=Math.min(len,RC.to+3);addAyahs(f,RC.to);decor();return true}
 const wEl=k=>$(`.rcq .w[data-k="${k}"]`);
@@ -1557,26 +1636,38 @@ function follow(now){const e=RC&&RC.p<RC.words.length&&wEl(RC.p);if(!e)return;co
 /* رقم الآية التي يقرؤها القارئ الآن، بجانب اسم السورة فوق، ويتحدّث مع كل كلمة */
 function rcHead(){const n=$('#mName');if(!n)return;const live=RC&&RC.start&&RC.words.length,x=live&&RC.words[Math.min(RC.p,RC.words.length-1)],s=live?RC.s:0;
  const h=live?`${esc(SUR(s).name)}<span class="may" id="mAy">${tr('آية','Ayah')} ${num(x.a)}</span>`:null;if(h&&n.innerHTML!==h)n.innerHTML=h;else if(!h&&$('#mAy'))$('#mAy').remove()}
-function progress(){commitRC();RC.lastProg=Date.now();paint();rcHead();
+function progress(){commitRC();rcKeep();RC.lastProg=Date.now();paint();rcHead();
  if(RC.p>=RC.words.length&&!(S.prefs.autoNext&&RC.run&&extendRC())){if(RC.fin)return;RC.fin=true;const r=RC;beep(880,.15);setTimeout(()=>{if(RC===r)endRecite(true)},700);return}
  if(wEl(RC.p)||!RC.words[RC.p].d)follow();else if(!RC.tt){const r=RC;RC.tt=setTimeout(()=>{r.tt=null;if(RC===r&&RC.p<RC.words.length&&!wEl(RC.p))showAt(RC.p)},500)}}
 /* رسالة المعلم فوق أزرار التحكم */
 function say(kind,x,full){const e=$('#rmsg');if(!e||!RC)return;const q=(t,c)=>`<span class="qtx hf ${c}">${esc(t)}</span>`;e.className='rmsg '+(kind||'');RC.msg=kind;
  if(!kind){e.innerHTML=`<span class="mute" id="rstate">${stText()}</span><span class="part" id="rpart"></span>`;e.dataset.ph=RC.run?RC.ph||'listen':'off';return}
- const alt=x&&x.alt?`<div class="gld">${tr('يبدو أنك انتقلت إلى ','You seem to have moved to ')}${esc(sName(x.alt.s))} • ${tr('آية','Ayah')} ${num(x.alt.a)}. ${tr('ارجع إلى موضعك هنا.','Come back to your place here.')}</div>`:'';
+ const alt=x&&x.alt?`<div class="gld">${tr('يبدو أنك انتقلت إلى ','You seem to have moved to ')}${esc(sName(x.alt.s))} • ${tr('آية','Ayah')} ${num(x.alt.a)}. ${tr('ارجع إلى موضعك هنا، أو','Come back to your place here, or')} <button class="btn sm" id="rHop">${tr('انتقل إلى هناك','Go there')}</button></div>`:'';
  if(kind==='extra'){e.innerHTML=`<b class="red">${tr('كلمة زائدة','Extra word')} • ${tr('آية','Ayah')} ${num(x.a)}</b><div>${tr('سمعت:','Heard:')} <span class="red">${esc(x.xg)}</span> <span class="mute">${tr('قبل','before')}</span> ${q(x.d,'grn')}</div><small>${tr('أكمل القراءة.','Keep reciting.')}</small>`;return}
+ if(kind==='pass'){e.innerHTML=`<b class="red">${x.kind==='missed'?tr('نسيت كلمة','Missed word'):x.kind==='order'?tr('قدّمت وأخّرت','Words swapped'):tr('كلمة خاطئة','Wrong word')} • ${tr('آية','Ayah')} ${num(x.a)}</b><div>${tr('الصحيح:','Correct:')} ${q(x.d,'grn')}${x.got?` <span class="mute">${tr('سمعت:','Heard:')}</span> <span class="red">${esc(x.got)}</span>`:''}</div>`;return}
  const act=`<div class="ract"><button class="btn sm" id="rSkip">${kind==='skip'?tr('تخطَّ الآية','Skip ayah'):tr('تخطَّ','Skip')}</button>${kind==='rev'?`<button class="btn sm" id="rShow">${tr('أظهر الكلمة','Show word')}</button>`:''}${kind==='bad'?`<button class="btn sm" id="rDel">${tr('احذف الخطأ','Remove mistake')}</button>`:''}</div>`;
  e.innerHTML=(kind==='skip'?`<b class="red">${tr('تجاوزت الآية ','You skipped ayah ')}${full.map(a=>num(a)).join('، ')}</b><div>${tr('تبدأ بـ','It starts with')} ${q(RC.words.slice(RC.p,RC.p+3).filter(y=>y.a===x.a).map(y=>y.d).join(' '),'grn')}</div><small>${tr('اقرأها للمتابعة.','Recite it to continue.')}</small>`
   :kind==='bad'?`<b class="red">${x.kind==='missed'?tr('نسيت كلمة','Missed word'):x.kind==='order'?tr('قدّمت وأخّرت','Words swapped'):tr('كلمة خاطئة','Wrong word')} • ${tr('آية','Ayah')} ${num(x.a)}</b><div>${tr('الصحيح:','Correct:')} ${q(x.kind==='order'&&RC.words[RC.p+1]?x.d+' '+RC.words[RC.p+1].d:x.d,'grn')}${x.got?` <span class="mute">${tr('سمعت:','Heard:')}</span> <span class="red">${esc(x.got)}</span>`:''}</div>${alt}<small>${tr('أعد قراءتها للمتابعة.','Recite it again to continue.')}</small>`
   :`<b class="gld">${tr('لم أتأكد، أعد الكلمة','Not sure — recite the word again')} • ${tr('آية','Ayah')} ${num(x.a)}</b>${RC.p?`<div>${tr('بعد:','After:')} ${q(RC.words.slice(Math.max(0,RC.p-2),RC.p).map(y=>y.d).join(' '),'')}${x.got?` <span class="mute">${tr('سمعت:','Heard:')} ${esc(x.got)}</span>`:''}</div>`:''}${alt}<small>${tr('لم يُحسب خطأ.','Not counted as a mistake.')}</small>`)+act+'<span class="part" id="rpart"></span>';
- $('#rSkip').onclick=()=>skipWord(kind==='skip'?full:null);const h=$('#rShow');if(h)h.onclick=()=>{x.hint=true;paint()};const dl=$('#rDel');if(dl)dl.onclick=()=>{const m=RC&&RC.mistakes.find(m=>m.a===x.a&&m.w===x.i&&!m.rm);if(m)misSet(m,true,RC,null)}}
+ $('#rSkip').onclick=()=>skipWord(kind==='skip'?full:null);const hp=$('#rHop');if(hp)hp.onclick=()=>hop(x.alt,RC.lt,true);const h=$('#rShow');if(h)h.onclick=()=>{x.hint=true;paint()};const dl=$('#rDel');if(dl)dl.onclick=()=>{const m=RC&&RC.mistakes.find(m=>m.a===x.a&&m.w===x.i&&!m.rm);if(m)misSet(m,true,RC,null)}}
+/* جلسة انقطعت (أُغلق التطبيق أو أُعيد تحميله): نحفظ موضعها وكلماتها على الجهاز، ونعرض إكمالها في صفحة التسميع خلال ١٢ ساعة */
+const RCS={ok:'o',bad:'b',unk:'u',rev:'r'},RCL={o:'ok',b:'bad',u:'unk'};
+function rcKeep(){const r=RC;if(!r||!r.start||r.hold)return;try{localStorage.setItem('athar.rc',JSON.stringify({v:1,t:Date.now(),s:r.s,f:r.f,to:r.to,p:r.p,dur:rcSec(),hid:r.hid,ex:r.extra,w:r.words.map(x=>RCS[x.st]||'-').join(''),m:r.mistakes.slice(0,300)}))}catch(e){}}
+function rcDrop(){try{localStorage.removeItem('athar.rc')}catch(e){}}
+function rcSaved(){let o=null;try{o=JSON.parse(localStorage.getItem('athar.rc')||'null')}catch(e){}if(!o||o.v!==1||!(Date.now()-o.t<432e5)||!Number.isInteger(o.s)||!SUR(o.s))return null;const n=SUR(o.s).a.length;
+ if(!(Number.isInteger(o.f)&&Number.isInteger(o.to)&&o.f>=1&&o.to>=o.f&&o.to<=n)||typeof o.w!=='string'||!/^[obur-]*$/.test(o.w)||!Number.isInteger(o.p)||o.p<1||o.p>=o.w.length)return null;
+ /* نفس فحص الجلسات المحفوظة: لا يدخل أي نص غير متوقع */
+ const c=merge({sessions:[{type:'tasmee',start:1,s:o.s,from:o.f,to:o.to,mistakes:o.m}]}).sessions[0];return Object.assign(o,{m:c?c.mistakes:[],dur:Math.max(0,Math.min(86400,+o.dur||0)),ex:+o.ex||0})}
+function rcResume(){const o=rcSaved();if(!o)return;go('#p'+pageOf(o.s,o.f));setTimeout(()=>{startRecite(o.s,o.f,o.to,false);if(!RC||RC.words.length!==o.w.length)return;
+ RC.words.forEach((x,i)=>{const st=RCL[o.w[i]];if(st&&i<o.p)x.st=st});RC.mistakes=o.m;o.m.forEach(m=>{const b=RC.ix.get(m.a),x=b&&RC.words[b[0]+m.w];if(x&&m.kind==='extra')x.xg=m.rm?'':m.got;else if(x&&!m.rm){x.err=true;x.fixed=!!m.fx;x.kind=m.kind;x.got=m.got}});
+ RC.p=o.p;RC.dur=Math.round(o.dur);RC.extra=o.ex;RC.hid=o.hid===true;RC.start=Date.now();resetUtt(0);say('');paint();if(wEl(RC.p))follow(true);else showAt(RC.p);tickRC()},60)}
 /* تخطٍّ باختيار القارئ: الخطأ المؤكد يبقى أحمر ومسجلاً، وغير الواضح لا يُحكم عليه */
 function skipWord(full){if(!RC)return;const to=full?RC.ix.get(full[full.length-1])[1]:RC.p+1;for(let k=RC.p;k<to;k++){const x=RC.words[k];if(x.st!=='bad')x.st='unk'}RC.p=to;resetUtt(RC.lt);say('');progress()}
 function recMenu(){const b=(id,i,l,c='')=>`<button class="ri" id="${id}"><span class="si">${ic(i)}</span><span class="tx">${l}</span>${c}</button>`;
  sheet(tr('خيارات التلاوة','Recitation options'),`<div class="grp">${b('mHint','bulb',tr('تلميح: أظهر الكلمة التالية','Hint: show the next word'))}${b('mSelf','eye',tr('قرأتها، انتقل للكلمة التالية','I read it, next word'))}${b('mBack','back',tr('تراجع كلمة','Undo a word'))}${b('mPrev','next',tr('الآية السابقة','Previous ayah'))}${b('mNext','prev',tr('الآية التالية','Next ayah'))}${b('mRe','hist',tr('إعادة من البداية','Restart'))}</div>
  <div class="grp"><button class="sw" id="mAuto"><span>${tr('متابعة تلقائية بعد نهاية المقطع','Auto-continue after the portion')}</span><i class="tg ${S.prefs.autoNext?'on':''}"></i></button><button class="sw" id="mSnd"><span>${tr('صوت عند الخطأ','Sound on mistakes')}</span><i class="tg ${S.prefs.errAlert?'on':''}"></i></button><button class="sw" id="mVib"><span>${tr('اهتزاز عند الخطأ','Vibrate on mistakes')}</span><i class="tg ${S.prefs.vibrate?'on':''}"></i></button></div>
  <div class="legend"><span><i style="background:var(--ok)"></i>${tr('صحيحة','Correct')}</span><span><i style="background:var(--red)"></i>${tr('خطأ مؤكد','Confirmed mistake')}</span><span><i style="background:var(--gold)"></i>${tr('تحتاج مراجعة','Needs review')}</span><span><i style="background:var(--mute)"></i>${tr('متخطّاة','Skipped')}</span></div>
- <p class="mute" style="font-size:13px;line-height:1.8">${tr('المتابعة تعتمد على خدمة الكلام في جهازك وتقارنها بنص المصحف. هي تتابع الكلمات ولا تحكم على التجويد ولا مخارج الحروف.','Tracking uses your device speech service compared with the Mushaf text. It follows words; it does not judge tajweed.')}</p>`,()=>{
+ <p class="mute" style="font-size:13px;line-height:1.8">${aeOn()?tr('المتابعة بمحرك أثر القرآني على جهازك، مقارنةً بنص المصحف. هو يتابع الكلمات ولا يحكم على التجويد ولا مخارج الحروف.','Tracking uses the on-device ATHAR engine compared with the Mushaf text. It follows words; it does not judge tajweed.'):tr('المتابعة تعتمد على خدمة الكلام في جهازك وتقارنها بنص المصحف. هي تتابع الكلمات ولا تحكم على التجويد ولا مخارج الحروف.','Tracking uses your device speech service compared with the Mushaf text. It follows words; it does not judge tajweed.')}</p>`,()=>{
   const on=(id,f)=>$('#'+id).onclick=()=>{closeSheet();if(RC)f()},tg=(id,k)=>$('#'+id).onclick=e=>{S.prefs[k]=!S.prefs[k];save();e.currentTarget.querySelector('.tg').classList.toggle('on',S.prefs[k])};
   on('mHint',()=>{const x=RC.words[RC.p];if(x){x.hint=true;paint();follow()}});on('mSelf',()=>{const x=RC.words[RC.p];if(!x)return;if(!RC.start)RC.start=Date.now();x.st='ok';x.self=true;RC.p++;resetUtt(RC.lt);say('');progress()});
   on('mBack',()=>{if(RC.p>0)rewind(RC.p-1)});on('mPrev',()=>jumpAyah(-1));on('mNext',()=>jumpAyah(1));on('mRe',()=>{rewind(0);RC.dur=0;RC.extra=0;if(RC.seg)RC.seg=Date.now();tickRC();toast(tr('بدأنا من جديد','Restarted'))});tg('mAuto','autoNext');tg('mSnd','errAlert');tg('mVib','vibrate')})}
@@ -1591,11 +1682,12 @@ const clock=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStar
 function showRecErrors(){if(RC)misSheet(RC.mistakes,RC,null,tr('الأخطاء حتى الآن','Mistakes so far'))}
 function beep(f,d){if(!S.prefs.sound||(f<400&&!S.prefs.errAlert))return;const c=actx();if(!c)return;try{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.value=.06;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+d)}catch(e){}}
 /* موافقة صريحة قبل أول استخدام للمايكروفون */
-function voiceAsk(f){sheet(tr('استخدام المايكروفون','Microphone use'),`<p style="line-height:2">${tr('حتى يتابع أثر تلاوتك يحتاج إلى المايكروفون. يحوّل متصفحك أو جهازك الصوت إلى نص، وقد يرسله إلى خدمة التعرف على الكلام الخاصة به (مثل Google أو Apple) حسب سياستها.<br>أثر لا يسجّل صوتك ولا يحفظه ولا يرفعه. نحفظ نتيجة الكلمات فقط.','ATHAR needs the microphone to follow your recitation. Your browser or device turns speech into text and may send it to its own speech service (such as Google or Apple).<br>ATHAR does not record, store or upload your voice. Only word results are saved.')}</p><button class="btn e w" id="vOk">${tr('أوافق وأبدأ','Agree and start')}</button><button class="btn w" id="vNo" style="margin-top:12px">${tr('ليس الآن','Not now')}</button>`,()=>{$('#vOk').onclick=()=>{S.prefs.voiceOk=true;save();closeSheet();f()};$('#vNo').onclick=closeSheet})}
-function micClick(){if(!RC)return;if(!DICT){say('');const e=$('#rstate');if(e)e.textContent=tr('التعرف على الصوت غير متاح في هذا المتصفح. افتح أثر من Safari أو Chrome، أو استخدم «قرأتها» من القائمة.','Voice recognition is unavailable in this browser.');return}
+function voiceAsk(f){if(aeOn())return sheet(tr('استخدام المايكروفون','Microphone use'),`<p style="line-height:2">${tr('حتى يتابع أثر تلاوتك يحتاج إلى المايكروفون. الصوت يُعالَج على جهازك فقط: لا يُرسل ولا يُحفظ. نحفظ نتيجة الكلمات فقط.','ATHAR needs the microphone to follow your recitation. Audio is processed on your device only: never sent or stored. Only word results are saved.')}</p><button class="btn e w" id="vOk">${tr('أوافق وأبدأ','Agree and start')}</button><button class="btn w" id="vNo" style="margin-top:12px">${tr('ليس الآن','Not now')}</button>`,()=>{$('#vOk').onclick=()=>{S.prefs.voiceOk=true;save();closeSheet();f()};$('#vNo').onclick=closeSheet});
+ sheet(tr('استخدام المايكروفون','Microphone use'),`<p style="line-height:2">${tr('حتى يتابع أثر تلاوتك يحتاج إلى المايكروفون. يحوّل متصفحك أو جهازك الصوت إلى نص، وقد يرسله إلى خدمة التعرف على الكلام الخاصة به (مثل Google أو Apple) حسب سياستها.<br>أثر لا يسجّل صوتك ولا يحفظه ولا يرفعه. نحفظ نتيجة الكلمات فقط.','ATHAR needs the microphone to follow your recitation. Your browser or device turns speech into text and may send it to its own speech service (such as Google or Apple).<br>ATHAR does not record, store or upload your voice. Only word results are saved.')}</p>${aeCan()?`<div class="card" style="margin:12px 0"><b>${tr('أو: محرك أثر القرآني','Or: ATHAR recitation engine')}</b><p class="mute" style="margin:4px 0 10px;line-height:1.8">${tr('مدرّب على التلاوة، ويعمل على جهازك: صوتك لا يغادره. يحتاج تنزيلاً مرة واحدة: ','Trained on recitation and runs on your device: your voice never leaves it. One-time download: ')}${num(aeMB())} ${tr('ميغابايت','MB')}.</p><button class="btn w" id="vQ">${tr('أوافق، ونزّل محرك أثر','Agree and download the ATHAR engine')}</button></div>`:''}${DICT?`<button class="btn e w" id="vOk">${tr('أوافق وأبدأ','Agree and start')}</button>`:''}<button class="btn w" id="vNo" style="margin-top:12px">${tr('ليس الآن','Not now')}</button>`,()=>{const o=$('#vOk'),q=$('#vQ');if(o)o.onclick=()=>{S.prefs.voiceOk=true;S.prefs.asr='device';save();closeSheet();f()};if(q)q.onclick=()=>aeInstall(()=>{S.prefs.voiceOk=true;save();f()});$('#vNo').onclick=closeSheet})}
+function micClick(){if(!RC)return;if(!vAvail()){say('');const e=$('#rstate');if(e)e.textContent=tr('التعرف على الصوت غير متاح في هذا المتصفح. افتح أثر من Safari أو Chrome، أو استخدم «قرأتها» من القائمة.','Voice recognition is unavailable in this browser.');return}
  if(RC.run){stopDict();return}
  if(!S.prefs.voiceOk)return voiceAsk(micClick);
- let pr;try{pr=DICT.start()}catch(e){pr=Promise.reject(e)}
+ let pr;try{pr=vStart()}catch(e){pr=Promise.reject(e)}
  if(!RC.start)RC.start=Date.now();RC.seg=RC.lastProg=Date.now();resetUtt(0);RC.lt=0;RC.ltx=null;setRun(true);if(S.prefs.sessionSound)beep(660,.08);
  Promise.resolve(pr).catch(e=>rcIdle(/not_granted/.test(String((e&&(e.code||e.reason||e.message))||e))?'not_granted':'failed'))}
 /* توقف محرك الصوت: نخبر القارئ بالسبب بدل الصمت */
@@ -1614,7 +1706,7 @@ function stText(){const c=RC.words[RC.p],now=Date.now();
 function phase(ph){if(!RC)return;RC.ph=ph;const e=$('#rstate');if(e&&!RC.msg){e.innerHTML=stText();$('#rmsg').dataset.ph=RC.run?ph:'off'}}
 /* نبقي الشاشة مضاءة أثناء الاستماع إن سمح الجهاز */
 let WL=null;function wake(v){try{if(v&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{if(RC&&RC.run)WL=l;else l.release()}).catch(()=>{});else if(WL){WL.release();WL=null}}catch(e){}}
-async function stopDict(){try{await DICT.stop()}catch(e){}if(RC&&RC.run){closeSeg();setRun(false);if(S.prefs.sessionSound)beep(440,.08)}}
+async function stopDict(){try{await vStop()}catch(e){}if(RC&&RC.run){closeSeg();setRun(false);if(S.prefs.sessionSound)beep(440,.08)}}
 /* حفظ نتيجة كل آية اكتملت: مقروءة إن صحّ نصف كلماتها على الأقل بصوت القارئ، والخطأ الذي لم يُصحَّح يُسجل على السورة، والمصحَّح يُمحى */
 function commitRC(){const r=RC;if(!r||r.hold)return;let ch=false;for(const[a,[b,e]]of r.ix){if(e>r.p)break;if(r.cs.has(a))continue;const ws=r.words.slice(b,e);if(!ws.every(x=>x.st&&x.st!=='rev'))continue;r.cs.add(a);setLast(r.s,a);if(ws.some(x=>x.self))continue;
   const put=(k,v)=>{(S.errs[r.s]||(S.errs[r.s]={}))[k]=v;r.ae.add(k);ch=true};
@@ -1625,7 +1717,7 @@ function commitRC(){const r=RC;if(!r||r.hold)return;let ch=false;for(const[a,[b,
  if(ch)save()}
 function uncommit(ays){const r=RC;let ch=false;ays.forEach(a=>r.cs.delete(a));for(const k of [...r.ae])if(ays.has(parseInt(k))){if(delErr(r.s,k))ch=true;r.ae.delete(k)}if(ch)save()}
 /* إنهاء: نحفظ الجلسة دائماً، ونعرض الملخص إذا طلبه القارئ أو أكمل المقطع */
-function endRecite(show){if(!RC)return;const r=RC;r.hold=false;if(r.run){try{DICT.stop()}catch(e){}}closeSeg();wake(false);[r.t1,r.t2,r.t3,r.tt].forEach(clearTimeout);clearInterval(r.tick);commitRC();RC=null;document.body.classList.remove('rc-on');const pn=$('#rcp');if(pn)pn.remove();undecor();rcHead();
+function endRecite(show){if(!RC)return;const r=RC;r.hold=false;if(r.run){try{vStop()}catch(e){}}closeSeg();wake(false);[r.t1,r.t2,r.t3,r.tt].forEach(clearTimeout);clearInterval(r.tick);commitRC();RC=null;rcDrop();document.body.classList.remove('rc-on');const pn=$('#rcp');if(pn)pn.remove();undecor();rcHead();
  const mN=r.mistakes.filter(m=>!m.rm).length,done=r.words.filter(x=>x.st&&x.st!=='rev'),okN=done.filter(x=>x.st==='ok').length;if(!r.start||!done.length){if(show)toast(tr('لم تبدأ القراءة بعد','Nothing recited yet'));return}
  const ay=new Set(done.map(x=>x.a)),pg=new Set([...ay].map(a=>pageOf(r.s,a))),dur=Math.max(r.dur,5),full=[...r.ix.values()].filter(([b,e])=>r.words.slice(b,e).every(x=>x.st&&x.st!=='rev')).length,last=r.words[Math.max(0,r.p-1)].a;
  S.sessions.push({id:uid(),type:'tasmee',start:r.start,end:Date.now(),dur,surahs:[r.s],s:r.s,from:r.f,to:last<r.f?r.f:last,wordsN:done.length,okN,ayahsN:ay.size,pagesN:pg.size,hid:r.hid,cv:toCv([...r.ix].filter(([,[b,e]])=>{const w=r.words.slice(b,e);return w.every(x=>x.st&&x.st!=='rev')&&!w.some(x=>x.self)&&w.filter(x=>x.st==='ok').length>=w.length*.5}).map(([a])=>fidx(r.s,a))),mistakes:r.mistakes.slice(0,300)});if(memSet(r.s).size)S.review[r.s]=Date.now();save();checkOnceGoals();if(!show)return;
@@ -1643,7 +1735,7 @@ function vPrefs(sec){subHeader('','#home');
  const tg=(k,l)=>`<button class="sw" data-tg="${k}"><span>${l}</span><i class="tg ${S.prefs[k]?'on':''}"></i></button>`;
  $('#view').innerHTML=`<h2 class="t" style="font-size:38px;margin-top:0">${tr('الإعدادات','Settings')}</h2>
  <div class="hs"><a class="feat pastel" href="#recite" style="background:#fde6f1;justify-content:flex-start;padding-top:18px"><svg class="art" viewBox="0 0 96 96" style="top:44px"><rect x="6" y="22" width="58" height="22" rx="11" fill="#c9a050"/><rect x="30" y="50" width="54" height="22" rx="11" fill="#ff8a8a"/><rect x="10" y="66" width="40" height="20" rx="10" fill="#e0c070"/><rect x="20" y="30" width="30" height="5" rx="2.5" fill="#fff9"/><path d="M80 14l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f5b942"/></svg><h4 style="max-width:70%">${tr('ميزة جديدة: وضع الاختبار','New: Test mode')}</h4><p style="max-width:62%">${tr('اختبر نفسك في أي مكان من القرآن وابنِ ثقتك في التلاوة.','Test yourself anywhere in the Quran.')}</p><span class="cta" style="margin-top:auto">${tr('اختبر نفسك','Test yourself')}</span></a><a class="feat pastel" href="#goal-new" style="background:#e3f0fb;justify-content:flex-start;padding-top:18px"><h4>${tr('ابدأ رحلتك','Start your journey')}</h4><p>${tr('حدد هدفاً يومياً للقراءة أو الحفظ أو المراجعة.','Set a daily reading or memorization goal.')}</p><span class="cta w" style="margin-top:auto">${tr('حدد هدفك','Set a goal')}</span></a></div>
- <h3 class="s">${tr('التجربة','Experience')}</h3><div class="grp">${row('mic',tr('التلاوة','Recitation'),DICT?tr('متاحة','Available'):tr('غير متاحة هنا','Unavailable here'),'#recite')}${row('play',tr('الاستماع والقراء','Listening & reciters'),esc(recName(auDefaults().ed)),'#reciters')}</div>
+ <h3 class="s">${tr('التجربة','Experience')}</h3><div class="grp">${row('mic',tr('التلاوة','Recitation'),aeOn()?tr('محرك أثر','ATHAR engine'):vAvail()?tr('متاحة','Available'):tr('غير متاحة هنا','Unavailable here'),'#recite')}${row('play',tr('الاستماع والقراء','Listening & reciters'),esc(recName(auDefaults().ed)),'#reciters')}</div>
  <h3 class="s">${tr('مظهر القرآن','Quran appearance')}</h3><div class="grp">${row('book',tr('هيئة المصحف','Mushaf layout'),S.prefs.mode==='page'?tr('مصحف','Pages'):tr('نص قرآني','Text'),'','pFmt')}${tg('hidden',tr('الآيات المخفية في المصحف','Hidden ayahs in mushaf'))}${tg('rHide',tr('إخفاء الكلمات في التسميع','Hide words while reciting'))}${tg('hint',tr('تلميح الكلمة التالية عند التوقف','Hint when stuck'))}</div>
  <h3 class="s">${tr('مظهر التطبيق','App appearance')}</h3><div class="grp">${row('globe',tr('اللغة','Language'),AR()?'العربية':'English','','pLang')}${row('sun',tr('المظهر','Theme'),S.prefs.theme==='dark'?tr('داكن','Dark'):tr('فاتح','Light'),'','pTheme')}</div>
  <h3 class="s">${tr('العبادات','Worship')}</h3><div class="grp">${row('globe',tr('مواقيت الصلاة','Prayer times'),S.wr.loc?esc(wLocName()):tr('حدّد مدينتك','Choose a city'),'#pray')}${row('gear',tr('إعدادات العبادات','Worship settings'),'','#worship-prefs')}</div>
@@ -1651,7 +1743,7 @@ function vPrefs(sec){subHeader('','#home');
  <h3 class="s">${tr('الأصوات والتفاعل الحسي','Sounds & haptics')}</h3><div class="grp">${tg('errAlert',tr('تنبيهات الأخطاء','Mistake alerts'))}${tg('vibrate',tr('اهتزاز الجهاز (على الأجهزة الداعمة)','Vibration (supported devices)'))}${tg('sound',tr('مؤثرات صوتية','Sound effects'))}${tg('sessionSound',tr('صوت بدء وإيقاف الجلسة','Session start/stop sound'))}${tg('brandSound',tr('صوت هوية أثر (الافتتاح وزر التلاوة)','ATHAR sound (launch & recite button)'))}</div>
  <h3 class="s">${tr('التنزيلات','Downloads')}</h3><div class="grp">${row('radio',tr('القراء وتنزيل التلاوات','Reciters & downloads'),'','#reciters')}${info('tr',tr('ترجمة','Translation'),tr('لم تُضف بعد','Not added yet'))}${info('tafsir',tr('تفسير','Tafsir'),tr('التفسير الميسر — مضمّن ويعمل دون إنترنت ✓','Al-Muyassar — bundled ✓'))}</div>
  <h3 class="s">${tr('الخصوصية','Privacy')}</h3><div class="grp">${row('lock',tr('استخدام البيانات','Data usage'),'','','pData')}${IN_CLAUDE?'':row('share',tr('حفظ نسخة احتياطية من بياناتي','Back up my data'),'','','pExp')+row('hist',tr('استرجاع بياناتي من نسخة','Restore from a backup'),'','','pImp')}${tg('voiceOk',tr('السماح باستخدام المايكروفون للتلاوة','Allow microphone for recitation'))}${IN_CLAUDE?'':row('lock',tr('سياسة الخصوصية','Privacy policy'),'','privacy.html')+row('book',tr('شروط الاستخدام','Terms of use'),'','terms.html')+row('alert',tr('المساعدة والتواصل','Help & contact'),'','support.html')}${row('minus',tr('حذف جميع البيانات والتسجيلات','Delete all data'),'','','pDel','dng')}</div>
- <h3 class="s">${tr('عن أثر','About')}</h3><div class="grp">${row('star',tr('مزايا أثر (Premium)','Features (Premium)'),'','#premium')}${info('book',tr('مصادر المحتوى','Sources'),tr('نص القرآن: الرسم العثماني من مشروع Tanzil عبر Al-Quran Cloud API. التفسير الميسر: مجمع الملك فهد لطباعة المصحف الشريف. الأذكار: حصن المسلم (hisnmuslim.com).','Quran: Uthmani text from Tanzil via Al-Quran Cloud API. Tafsir: King Fahd Complex. Adhkar: Hisn al-Muslim (hisnmuslim.com).'))}</div>
+ <h3 class="s">${tr('عن أثر','About')}</h3><div class="grp">${row('star',tr('مزايا أثر (Premium)','Features (Premium)'),'','#premium')}${info('book',tr('مصادر المحتوى','Sources'),tr('نص القرآن: الرسم العثماني من مشروع Tanzil عبر Al-Quran Cloud API. التفسير الميسر: مجمع الملك فهد لطباعة المصحف الشريف. الأذكار: حصن المسلم (hisnmuslim.com). محرك التلاوة: نموذج quran-asr-small من Abdou (رخصة MIT) على ONNX Runtime (رخصة MIT).','Quran: Uthmani text from Tanzil via Al-Quran Cloud API. Tafsir: King Fahd Complex. Adhkar: Hisn al-Muslim (hisnmuslim.com). Recitation engine: quran-asr-small by Abdou (MIT licence) on ONNX Runtime (MIT licence).'))}</div>
  <p class="mute ctr" style="font-size:13px;margin-top:18px">أثر – ATHAR • ${tr('نسخة الويب التجريبية','Web preview')} 0.2</p>`;
  $('#pFmt').onclick=fmtSheet;$('#pPr').onclick=wAlerts;
  $('#pLang').onclick=()=>pick(tr('اللغة','Language'),[['ar','العربية'],['en','English']],S.prefs.lang,v=>{S.prefs.lang=v;save();applyPrefs();vPrefs()});
@@ -1717,11 +1809,11 @@ function route(){if(!Q)return;const h=location.hash.slice(1)||'m';if(DET)detStop
  else if(h==='prefs')vPrefs();else if(h==='prefs-notif')vPrefs('notif');else if(h==='premium')vPremium();else if(h==='profile')vProfile();else vHome();
  if(!inM&&!/^prefs-/.test(h))scrollTo(0,0)}
 addEventListener('hashchange',route);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){endRead();if(AEL.paused)endListen();if(RC){if(RC.run)stopDict();commitRC()}}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){endRead();if(AEL.paused)endListen();if(RC){if(RC.run)stopDict();commitRC();rcKeep()}}});
 
 /* ===== البدء ===== */
 applyPrefs();
-fetch('quran.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{Q=j;prepQuran();route();loadHafs();loadTj();const sp=$('#splash');$('#splashIn').innerHTML='<div class="splb">'+esc(clean(A(1,1)[0]))+'</div>';setTimeout(()=>{sp.style.opacity=0;setTimeout(()=>sp.remove(),400)},1000)})
+fetch('quran.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{Q=j;prepQuran();route();loadHafs();loadTj();aeProbe();const sp=$('#splash');$('#splashIn').innerHTML='<div class="splb">'+esc(clean(A(1,1)[0]))+'</div>';setTimeout(()=>{sp.style.opacity=0;setTimeout(()=>sp.remove(),400)},1000)})
  .catch(()=>{$('#splash').remove();$('#view').innerHTML=`<div class="load">${tr('تعذّر تحميل المصحف. أعد تحميل الصفحة.','Could not load the Quran. Reload.')}</div>`});
 (async()=>{try{if(!window.claude||!window.claude.use)return;
  const [db,user,dict]=await Promise.all([claude.use('db').catch(()=>null),claude.use('user').catch(()=>null),claude.use('dictation').catch(()=>null)]);

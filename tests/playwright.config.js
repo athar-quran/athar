@@ -1,4 +1,4 @@
 /* outputDir منفصل: Playwright يمسح مجلده عند البدء، فلو كان test-results لمسح نتائج اختبارات unit و rules. ولا نستعمل تقرير github لأنه ينشر نص الأخطاء علناً؛ الملخص الآمن في tests/report.js */
-module.exports={testDir:'.',testMatch:'e2e.spec.js',timeout:90000,workers:1,reporter:process.env.GITHUB_ACTIONS?[['list'],['json',{outputFile:'../test-results/e2e.json'}]]:[['list']],outputDir:'../test-results/pw',use:{baseURL:'http://127.0.0.1:5000',locale:'ar',trace:'retain-on-failure',screenshot:'only-on-failure'},
+module.exports={testDir:'.',testMatch:['e2e.spec.js','engine.spec.js'],timeout:90000,workers:1,reporter:process.env.GITHUB_ACTIONS?[['list'],['json',{outputFile:'../test-results/e2e.json'}]]:[['list']],outputDir:'../test-results/pw',use:{baseURL:'http://127.0.0.1:5000',locale:'ar',trace:'retain-on-failure',screenshot:'only-on-failure'},
  projects:[{name:'phone',use:{browserName:'chromium',viewport:{width:390,height:844},hasTouch:true,isMobile:true}},{name:'tablet',use:{browserName:'chromium',viewport:{width:820,height:1180}}}],
  webServer:{command:'node serve.js',url:'http://127.0.0.1:5000/',reuseExistingServer:true}};

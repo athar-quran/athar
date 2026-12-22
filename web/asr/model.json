@@ -1,0 +1,15 @@
+{
+ "name": "quran-asr-small",
+ "version": "89fa27a",
+ "url": "quran-asr-small-89fa27a.int8.onnx",
+ "download": "https://huggingface.co/Abdou/quran-asr-small/resolve/89fa27a5f643fe6c565725f7869a7312337d9e3c/model.int8.onnx",
+ "bytes": 36081762,
+ "sha256": "88f9df290d57b8890275d79187b77515aeeb12626a42bc76cbd0f8bfcaff00f0",
+ "tokens": "tokens.txt",
+ "cache": "athar-asr",
+ "subsampling": 4,
+ "blank": 0,
+ "files": ["core.js", "worker.js", "mic.js", "tokens.txt", "ort.wasm.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"],
+ "source": "https://huggingface.co/Abdou/quran-asr-small",
+ "license": "MIT"
+}

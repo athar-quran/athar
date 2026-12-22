@@ -1,0 +1,20 @@
+{
+ "note": "Al-Husary, surah 110, from everyayah.com. Fetched only when the browser test runs. Not in the repository and not in the app.",
+ "files": [
+  {
+   "name": "110001.mp3",
+   "url": "https://everyayah.com/data/Husary_64kbps/110001.mp3",
+   "sha256": "d68f1b917c9d2c1669d8439eed0b974f74708802fcd69a8982a07a94f65e4f52"
+  },
+  {
+   "name": "110002.mp3",
+   "url": "https://everyayah.com/data/Husary_64kbps/110002.mp3",
+   "sha256": "e15982be29f4cf259d0148a88cf96006fd5e83325989505bbc0440ef62bd8a24"
+  },
+  {
+   "name": "110003.mp3",
+   "url": "https://everyayah.com/data/Husary_64kbps/110003.mp3",
+   "sha256": "eae33346f0ad8992d0d5c1c5c1fa7b8e1ed7c5383d0f33766a94df0cff440bf3"
+  }
+ ]
+}

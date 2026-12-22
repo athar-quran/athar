@@ -2,10 +2,12 @@
   "name": "athar",
   "private": true,
   "type": "commonjs",
-  "engines": { "node": ">=24.12" },
+  "engines": {
+    "node": ">=24.12"
+  },
   "scripts": {
     "lint": "node tests/lint.js",
-    "test:unit": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results/unit.tap tests/unit.test.js",
+    "test:unit": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results/unit.tap tests/unit.test.js tests/asr-core.test.js",
     "test:data": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results/data.tap tests/data.test.js",
     "test:rules": "node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results/rules.tap tests/rules.test.mjs",
     "test:e2e": "playwright test -c tests/playwright.config.js"
@@ -14,6 +16,7 @@
     "@firebase/rules-unit-testing": "6.0.0",
     "@playwright/test": "1.66.0",
     "firebase": "13.5.1",
-    "firebase-tools": "16.0.0"
+    "firebase-tools": "16.0.0",
+    "onnxruntime-web": "1.31.1"
   }
 }

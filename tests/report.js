@@ -17,7 +17,7 @@ const ENV=(what,m)=>{env++;err('ENVIRONMENT - '+what,m+' (the app was not tested
 const APP=(what,m,detail)=>{app++;err('APP - '+what,m);md.push(`## APP - ${what}`,'',m,'',...(detail?['```',String(detail).slice(0,20000),'```','']:[]))};
 
 /* ١. تجهيز جهاز الاختبار */
-for(const[id,name]of[['node','Node.js setup'],['java','Java setup'],['install','npm install'],['tools','tool versions'],['pwinstall','browser download for tests']])
+for(const[id,name]of[['node','Node.js setup'],['java','Java setup'],['install','npm install'],['tools','tool versions'],['pwinstall','browser download for tests'],['model','recitation model download']])
  if(oc(id)==='failure')ENV(name,`step "${name}" failed`);
 
 /* ٢. فحوص الكود التي لا تحتاج شيئاً خارجياً */
