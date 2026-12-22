@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Installs the standalone Android app (development flavor) on a clean emulator and runs android/app-check.mjs.
+# Every stage is written to android-check/stage.txt, so the workflow can tell an emulator problem
+# (no file: the emulator never started) from an app problem (it stopped at a named stage).
+set -euo pipefail
+mkdir -p android-check
+stage(){ echo "$1" > android-check/stage.txt; echo "== $1"; }
+fail(){ echo "::error title=APP - android::$1"; exit 1; }
+
+stage "find the APK"
+APK=$(ls android/app/build/outputs/apk/development/debug/*.apk | head -1)
+BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+PKG=$("$ANDROID_HOME/build-tools/$BT/aapt2" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+test -n "$PKG"
+echo "package $PKG, $(stat -c %s "$APK") bytes"
+"$ANDROID_HOME/build-tools/$BT/aapt2" dump badging "$APK" | grep -E "uses-permission|launchable-activity" > android-check/badging.txt || true
+# The APK must carry the app itself, not a link to the website
+unzip -l "$APK" | grep -E "assets/(www/(index.html|quran.json|tafsir.json|hafs.json|tajweed.json|adhkar.json|sw.js)|bridge.js)$" > android-check/assets.txt || true
+test "$(wc -l < android-check/assets.txt)" -eq 8 || fail "the APK is missing app files: $(cat android-check/assets.txt | awk '{print $4}' | tr '\n' ' ')"
+
+stage "install"
+adb install -r "$APK" | tee android-check/install.txt
+grep -q Success android-check/install.txt || fail "the APK did not install"
+# The test answers the permission questions in advance (a person sees Android's own question the first time)
+for p in RECORD_AUDIO ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant "$PKG" android.permission.$p || true; done
+
+stage "run the checks"
+PKG="$PKG" node android/app-check.mjs

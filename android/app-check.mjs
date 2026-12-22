@@ -1,0 +1,209 @@
+// Full check of the standalone Android app (development flavor) on a clean emulator.
+// Usage: PKG=<package> node android/app-check.mjs
+// Each check is PASS / FAIL (the app) or INFO (the emulator cannot show it, e.g. no microphone or speech service).
+// Writes android-check/: stage.txt, results.json, report.md, page.log, logcat and screenshots. They go only into the
+// run artifact; the public log shows check names and verdicts only.
+import fs from 'node:fs';
+import { execSync } from 'node:child_process';
+
+const PKG = process.env.PKG, ACT = `${PKG}/io.github.eyad0566991978_ops.athar.MainActivity`;
+const ORIGIN = 'https://appassets.androidplatform.net', START = ORIGIN + '/assets/www/';
+const dir = 'android-check', results = [], errs = [], log = [];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const sh = c => { try { return execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 }).trim(); } catch (e) { return ((e.stdout || '') + (e.stderr || '')).trim(); } };
+const adb = c => sh('adb ' + c);
+const stage = s => { fs.writeFileSync(`${dir}/stage.txt`, s); console.log('== ' + s); };
+const check = (name, pass, detail = '', kind = 'app') => {
+  const v = pass ? 'PASS' : kind === 'info' ? 'INFO' : 'FAIL';
+  results.push({ name, verdict: v, detail });
+  console.log(`${v} ${name}${detail ? ' - ' + detail : ''}`);
+};
+fs.mkdirSync(dir, { recursive: true });
+
+// ---------- talking to the app's WebView through its debugging socket ----------
+let ws, n = 0, waitIds = new Map();
+async function connect() {
+  if (ws) { try { ws.close(); } catch {} ws = null; }
+  let sock = '';
+  for (let i = 0; i < 40 && !sock; i++) {
+    const pid = adb(`shell pidof ${PKG}`).split(/\s+/)[0];
+    if (/^\d+$/.test(pid)) { const m = adb('shell cat /proc/net/unix').match(new RegExp('@(webview_devtools_remote_' + pid + ')\\b')); if (m) sock = m[1]; }
+    if (!sock) await sleep(1500);
+  }
+  if (!sock) throw new Error('no WebView inside the app (is the app running?)');
+  adb('forward --remove-all');
+  adb(`forward tcp:9222 localabstract:${sock}`);
+  let pg;
+  for (let i = 0; i < 40 && !pg; i++) {
+    try { pg = (await (await fetch('http://127.0.0.1:9222/json')).json()).find(p => p.type === 'page'); } catch {}
+    if (!pg) await sleep(1500);
+  }
+  if (!pg) throw new Error('the app has no page');
+  ws = new WebSocket(pg.webSocketDebuggerUrl);
+  await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = bad; });
+  ws.onmessage = m => {
+    const d = JSON.parse(m.data);
+    if (d.id && waitIds.has(d.id)) { waitIds.get(d.id)(d); waitIds.delete(d.id); return; }
+    if (d.method === 'Runtime.exceptionThrown') { const x = d.params.exceptionDetails; errs.push((x.exception && x.exception.description) || x.text); }
+    else if (d.method === 'Runtime.consoleAPICalled' && /error|warning/.test(d.params.type)) log.push(d.params.type + ': ' + d.params.args.map(a => a.value ?? a.description).join(' '));
+    else if (d.method === 'Log.entryAdded') log.push(d.params.entry.level + ': ' + d.params.entry.text);
+  };
+  await call('Runtime.enable'); await call('Log.enable'); await call('Page.enable');
+  return pg.url;
+}
+const call = (method, params = {}) => new Promise(r => { const i = ++n; waitIds.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); setTimeout(() => { if (waitIds.has(i)) { waitIds.delete(i); r({}); } }, 30000); });
+const ev = async e => { const r = await call('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); return r.result && r.result.result ? r.result.result.value : undefined; };
+const shot = async f => { const r = await call('Page.captureScreenshot', { format: 'png' }); if (r.result) fs.writeFileSync(`${dir}/${f}.png`, Buffer.from(r.result.data, 'base64')); };
+const phone = f => { try { execSync(`adb exec-out screencap -p > ${dir}/${f}.png`); } catch {} };
+const MUSHAF = `(()=>[...document.querySelectorAll('#view .qa')].filter(e=>e.getBoundingClientRect().height>0&&e.textContent.trim().length>3).length)()`;
+const FILLED = `(()=>{const v=document.querySelector('#view');return !!v&&v.children.length>0&&v.getBoundingClientRect().height>0})()`;
+const waitMushaf = async () => { let c = 0; for (let i = 0; i < 60 && !c; i++) { await sleep(2000); c = await ev(MUSHAF) || 0; } return c; };
+const front = () => { const a = adb('shell dumpsys activity activities'); const m = a.match(/(topResumedActivity|mResumedActivity)[^\n]*\{[^}]*\s([\w.]+\/[\w.]+)/); return m ? m[2] : ''; };
+const launch = () => adb(`shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${ACT}`);
+const crashed = () => /Process: /.test(adb('logcat -d -b crash')) && adb('logcat -d -b crash').includes('Process: ' + PKG);
+
+try {
+  // 1. Open from the launcher like a tap on the icon
+  stage('open the app from its icon');
+  adb('logcat -c');
+  const browsersBefore = ['com.android.chrome', 'com.google.android.apps.chrome'].filter(p => /^\d+/.test(adb(`shell pidof ${p}`)));
+  adb(`shell monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
+  await sleep(8000);
+  check('the app opens from its icon', front().startsWith(PKG + '/'), 'in front: ' + front());
+  const url = await connect();
+  await call('Page.reload', { ignoreCache: false }); // reload with the listeners on, so start-up errors are caught
+  await sleep(1500);
+  const here = await ev('location.href') || url;
+  check('the page comes from inside the APK, not the website', here.startsWith(START), here.replace(/#.*/, ''));
+  const browsersAfter = ['com.android.chrome', 'com.google.android.apps.chrome'].filter(p => /^\d+/.test(adb(`shell pidof ${p}`)));
+  check('no browser was opened', browsersAfter.length <= browsersBefore.length, browsersAfter.length ? 'running: ' + browsersAfter.join(',') : 'no browser running');
+
+  stage('the Mushaf appears');
+  const count = await waitMushaf();
+  await shot('1-mushaf'); phone('1-mushaf-phone');
+  check('the Mushaf appears', count > 0, count + ' ayahs on screen');
+  const fonts = await ev(`(async()=>{await document.fonts.ready;return ['KFGQPC Hafs','Tajawal'].map(f=>f+':'+document.fonts.check('20px "'+f+'"')).join(' ')})()`);
+  check('fonts', true, String(fonts), 'info');
+
+  stage('moving between pages');
+  const bad = [];
+  for (const h of ['home', 'memorize', 'recite', 'goals', 'activity', 'worship', 'profile', 'prefs', 'search', 's2', 'p50', 'p604']) {
+    await ev(`location.hash='#${h}'`); await sleep(1300);
+    if (!await ev(FILLED)) bad.push(h);
+  }
+  check('every page opens (12 pages)', !bad.length, bad.length ? 'empty: ' + bad.join(',') : '');
+  await ev(`location.hash='#worship'`); await sleep(1500); await shot('2-worship');
+  await ev(`location.hash='#recite'`); await sleep(1500); await shot('3-recite');
+  check('recitation page has its button', !!await ev(`!!document.querySelector('#rauto')`));
+
+  stage('native bridges');
+  const b = await ev(`({app:!!window.__atharApp,sr:typeof webkitSpeechRecognition,share:typeof navigator.share,can:navigator.canShare&&navigator.canShare({files:[new File(['x'],'a.json')]}),notif:typeof Notification,perm:typeof Notification!=='undefined'&&Notification.permission,sw:!!(navigator.serviceWorker&&navigator.serviceWorker.controller),geo:!!navigator.geolocation})`);
+  check('Android bridge loaded', !!(b && b.app), JSON.stringify(b));
+  check('speech recognition available to the page', b && b.sr === 'function');
+  check('share sheet available to the page', b && b.share === 'function' && b.can === true);
+  check('notifications available to the page', b && b.notif === 'function', 'permission: ' + (b && b.perm));
+  check('offline worker running', b && b.sw, '', 'info');
+
+  // Speech: the emulator has no microphone and usually no speech service, so this can only show the path works
+  const srr = await ev(`new Promise(ok=>{const ev=[];const r=new webkitSpeechRecognition();r.lang='ar-SA';r.interimResults=true;r.onstart=()=>ev.push('start');r.onresult=e=>ev.push('result');r.onerror=e=>ev.push('error:'+e.error);r.onend=()=>{ev.push('end');ok(ev.join(','))};try{r.start()}catch(e){ok('throw:'+e.message)}setTimeout(()=>{try{r.abort()}catch(e){}setTimeout(()=>ok(ev.join(',')+',timeout'),1500)},9000)})`);
+  check('speech recognition answers (start/error/end)', /end/.test(String(srr)), String(srr));
+  check('speech recognition service on this emulator', /start/.test(String(srr)), /service-not-allowed/.test(String(srr)) ? 'no speech service on the emulator; real phones have Google speech' : String(srr), 'info');
+
+  // Location for prayer times (permission granted by the test; the emulator reports a fixed place)
+  adb('emu geo fix 34.4668 31.5017');
+  await sleep(1500);
+  const geo = await ev(`new Promise(ok=>navigator.geolocation.getCurrentPosition(p=>ok(p.coords.latitude.toFixed(2)+','+p.coords.longitude.toFixed(2)),e=>ok('error:'+e.code+' '+e.message),{timeout:20000,maximumAge:0}))`);
+  check('location for prayer times', /^\d/.test(String(geo)), String(geo), /^\d/.test(String(geo)) ? 'app' : 'info');
+
+  // Recitation audio from the internet (the emulator runs with no sound card, so playing may not start)
+  const au = await ev(`new Promise(ok=>{const a=new Audio('https://cdn.islamic.network/quran/audio/128/ar.alafasy/1.mp3');a.muted=true;let t=setTimeout(()=>ok('loaded:'+a.readyState+' time:'+a.currentTime.toFixed(1)),12000);a.onerror=()=>{clearTimeout(t);ok('error:'+(a.error&&a.error.code))};a.play().catch(e=>ok('play:'+e.name))})`);
+  check('reciter audio loads from the internet', /^loaded:[1-4]/.test(String(au)), String(au), /^loaded:[1-4]/.test(String(au)) ? 'app' : 'info');
+
+  stage('data stays after closing');
+  await ev(`localStorage.setItem('athar-android-check','kept')`);
+  const pid1 = adb(`shell pidof ${PKG}`);
+  adb('shell input keyevent KEYCODE_HOME'); await sleep(2500);
+  check('home button sends the app to the background', !front().startsWith(PKG + '/'), 'in front: ' + front());
+  adb(`shell monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(4000);
+  check('reopening from the icon returns to the same app (no restart)', front().startsWith(PKG + '/') && adb(`shell pidof ${PKG}`) === pid1, 'pid ' + pid1);
+  adb(`shell am force-stop ${PKG}`); await sleep(1500);
+  launch(); await sleep(6000);
+  check('opens again after being closed completely', front().startsWith(PKG + '/'));
+  await connect();
+  check('the Mushaf appears after reopening', (await waitMushaf()) > 0);
+  const kept = await ev(`localStorage.getItem('athar-android-check')`);
+  check('saved data is still there after closing the app', kept === 'kept', String(kept));
+  await ev(`localStorage.removeItem('athar-android-check')`);
+  check('still inside the app after reopening, no browser', (await ev('location.href') || '').startsWith(START) && front().startsWith(PKG + '/'));
+
+  stage('back button');
+  await ev(`location.hash='#home'`); await sleep(1200);
+  await ev(`location.hash='#prefs'`); await sleep(1200);
+  adb('shell input keyevent KEYCODE_BACK'); await sleep(1500);
+  const afterBack = await ev('location.hash');
+  check('back button moves back inside the app', afterBack === '#home' && front().startsWith(PKG + '/'), 'now at ' + afterBack);
+  adb(`shell am force-stop ${PKG}`); await sleep(1000);
+  launch(); await sleep(6000);
+  for (let i = 0; i < 4 && front().startsWith(PKG + '/'); i++) { adb('shell input keyevent KEYCODE_BACK'); await sleep(1500); }
+  const after = front();
+  check('back on the first screen closes the app (no browser behind it)', !after.startsWith(PKG + '/') && !/chrome/i.test(after), 'in front: ' + after);
+
+  stage('works with no internet');
+  adb('shell cmd connectivity airplane-mode enable'); adb('shell svc wifi disable'); adb('shell svc data disable');
+  await sleep(3000);
+  adb(`shell am force-stop ${PKG}`); await sleep(1000);
+  launch(); await sleep(6000);
+  await connect();
+  const offline = await waitMushaf();
+  await shot('4-offline');
+  check('opens and shows the Mushaf with no internet', offline > 0, offline + ' ayahs');
+  await ev(`location.hash='#worship'`); await sleep(1500);
+  check('worship page works with no internet', !!await ev(FILLED));
+  adb('shell cmd connectivity airplane-mode disable'); adb('shell svc wifi enable'); adb('shell svc data enable');
+  await sleep(3000);
+
+  stage('phone screen sizes');
+  const sizes = [['small phone 360x640', '720x1280', 320], ['common phone 393x873', '1080x2400', 440], ['large phone 412x915', '1440x3200', 560], ['tablet 800x1280', '1600x2560', 320]];
+  for (const [label, wh, dpi] of sizes) {
+    adb(`shell wm size ${wh}`); adb(`shell wm density ${dpi}`); await sleep(3500);
+    const over = [];
+    for (const h of ['home', 'p1', 'worship', 'recite', 'prefs']) {
+      await ev(`location.hash='#${h}'`); await sleep(1200);
+      const r = await ev(`({w:innerWidth,sw:document.documentElement.scrollWidth,ok:${FILLED}})`);
+      if (!r || !r.ok || r.sw > r.w + 2) over.push(`${h}${r ? `(${r.sw}>${r.w})` : ''}`);
+    }
+    await ev(`location.hash='#home'`); await sleep(1000); await shot('5-size-' + wh);
+    const w = await ev('innerWidth');
+    check(`fits the screen: ${label}`, !over.length, over.length ? 'too wide or empty: ' + over.join(',') : `width ${w}px`);
+  }
+  adb('shell wm size reset'); adb('shell wm density reset'); await sleep(2000);
+  adb('shell settings put system accelerometer_rotation 0'); adb('shell settings put system user_rotation 1'); await sleep(3000);
+  await ev(`location.hash='#p1'`); await sleep(1500);
+  const land = await ev(`({w:innerWidth,h:innerHeight,sw:document.documentElement.scrollWidth,ok:${FILLED}})`);
+  await shot('6-landscape');
+  check('turning the phone sideways', !!(land && land.ok && land.w > land.h && land.sw <= land.w + 2), JSON.stringify(land));
+  adb('shell settings put system user_rotation 0'); await sleep(2000);
+
+  stage('no crash and no JavaScript errors');
+  const lc = adb('logcat -d');
+  fs.writeFileSync(`${dir}/logcat.txt`, lc);
+  check('the app never crashed', !crashed());
+  check('the app never stopped responding', !lc.includes('ANR in ' + PKG));
+  check('no JavaScript errors in the app', !errs.length, errs.length ? errs.length + ' errors (page.log)' : '');
+  stage('done');
+} catch (e) {
+  check('test run', false, String(e && e.message || e));
+  phone('fail');
+  fs.writeFileSync(`${dir}/logcat.txt`, adb('logcat -d'));
+} finally {
+  try { adb('shell cmd connectivity airplane-mode disable'); adb('shell wm size reset'); adb('shell wm density reset'); } catch {}
+  fs.writeFileSync(`${dir}/page.log`, [`uncaught errors: ${errs.length}`, ...errs, '--- console warnings and errors ---', ...log].join('\n'));
+  fs.writeFileSync(`${dir}/results.json`, JSON.stringify(results, null, 1));
+  const md = ['| check | result | detail |', '|---|---|---|', ...results.map(r => `| ${r.name} | ${r.verdict} | ${String(r.detail).replace(/\|/g, '/').slice(0, 160)} |`)].join('\n');
+  fs.writeFileSync(`${dir}/report.md`, md + '\n');
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '### Android app on the emulator\n\n' + md + '\n');
+  const fails = results.filter(r => r.verdict === 'FAIL');
+  console.log(`\n${results.filter(r => r.verdict === 'PASS').length} pass, ${fails.length} fail, ${results.filter(r => r.verdict === 'INFO').length} info`);
+  try { ws && ws.close(); } catch {}
+  process.exit(fails.length ? 1 : 0);
+}
