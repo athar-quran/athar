@@ -62,6 +62,15 @@ const FILLED = `(()=>{const v=document.querySelector('#view');return !!v&&v.chil
 const waitMushaf = async () => { let c = 0; for (let i = 0; i < 60 && !c; i++) { await sleep(2000); c = await ev(MUSHAF) || 0; } return c; };
 const front = () => { const a = adb('shell dumpsys activity activities'); const m = a.match(/(topResumedActivity|mResumedActivity)[^\n]*\{[^}]*\s([\w.]+\/[\w.]+)/); return m ? m[2] : ''; };
 const launch = () => adb(`shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${ACT}`);
+// Each feature test starts with the app open, so one problem does not hide the checks after it
+const ensureApp = async () => { if (!front().startsWith(PKG + '/') || !/^\d+/.test(adb(`shell pidof ${PKG}`))) { launch(); await sleep(6000); await connect(); await waitMushaf(); } };
+// Taps a button on Android's own screen (e.g. "Don't allow"), found by its id in the screen layout
+const tapId = async idPart => {
+  adb('shell uiautomator dump /sdcard/ui.xml'); const x = adb('shell cat /sdcard/ui.xml');
+  const m = x.match(new RegExp('resource-id="[^"]*' + idPart + '[^"]*"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"'));
+  if (!m) return false;
+  adb(`shell input tap ${(+m[1] + +m[3]) >> 1} ${(+m[2] + +m[4]) >> 1}`); return true;
+};
 const crashed = () => /Process: /.test(adb('logcat -d -b crash')) && adb('logcat -d -b crash').includes('Process: ' + PKG);
 
 try {
@@ -129,21 +138,36 @@ try {
   await sleep(3000);
   const ask = front(); phone('7-mic-question');
   check('Android asks for the microphone the first time', /permissioncontroller|GrantPermissions/i.test(ask), 'in front: ' + ask);
-  adb('shell input keyevent KEYCODE_BACK'); await sleep(2000);
+  const tapped = await tapId('permission_deny');
+  if (!tapped) adb('shell input keyevent KEYCODE_BACK');
+  await sleep(2500);
   const denied = await ev(`(window.__mic||[]).join(',')`);
-  check('saying no to the microphone is handled (no crash)', /not-allowed/.test(String(denied)) && front().startsWith(PKG + '/'), String(denied));
+  check('tapping "Don\'t allow" for the microphone is handled (app stays open)', /not-allowed/.test(String(denied)) && front().startsWith(PKG + '/'), (tapped ? 'tapped Don\'t allow; ' : 'pressed back; ') + String(denied) + '; in front: ' + front());
+  // The same question closed with the back button (Android asks a second time before "don't ask again")
+  await ensureApp();
+  await evg(`(window.__mic2=[],(()=>{const r=new webkitSpeechRecognition();r.onerror=e=>__mic2.push('error:'+e.error);r.onend=()=>__mic2.push('end');r.start()})(),1)`);
+  await sleep(3000);
+  const ask2 = front();
+  if (/permissioncontroller|GrantPermissions/i.test(ask2)) {
+    adb('shell input keyevent KEYCODE_BACK'); await sleep(2500);
+    const stay = front().startsWith(PKG + '/');
+    check('back button on the microphone question keeps the app open', stay, (stay ? String(await ev(`(window.__mic2||[]).join(',')`)) : '') + '; in front: ' + front());
+  } else check('back button on the microphone question keeps the app open', true, 'no second question; in front: ' + ask2, 'info');
   adb(`shell pm grant ${PKG} android.permission.RECORD_AUDIO`);
 
   // Share sheet (backup / prayer calendar)
+  await ensureApp();
   await evg(`(navigator.share({files:[new File(['{"app":"athar-check"}'],'athar-share-check.json',{type:'application/json'})]}),1)`);
   await sleep(3500);
   const chooser = front(); phone('8-share-sheet');
   check('share sheet opens with the file', /Chooser|intentresolver|ResolverActivity/i.test(chooser), 'in front: ' + chooser);
   adb('shell input keyevent KEYCODE_BACK'); await sleep(2000);
+  check('closing the share sheet returns to the app', front().startsWith(PKG + '/'), 'in front: ' + front(), 'info');
   if (!front().startsWith(PKG + '/')) { adb('shell input keyevent KEYCODE_BACK'); await sleep(1500); }
 
   // Saving a file (backup export uses a download link)
   adb('shell rm -f /sdcard/Download/Athar/athar-save-check.json');
+  await ensureApp();
   await evg(`(()=>{const u=URL.createObjectURL(new Blob(['{"app":"athar-check"}'],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='athar-save-check.json';document.body.appendChild(a);a.click();a.remove();return 1})()`);
   await sleep(4000);
   const saved = adb('shell cat /sdcard/Download/Athar/athar-save-check.json');
@@ -151,6 +175,7 @@ try {
   adb('shell rm -f /sdcard/Download/Athar/athar-save-check.json');
 
   // Picking a backup file to import
+  await ensureApp();
   await evg(`(()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.click();return 1})()`);
   await sleep(3500);
   const picker = front(); phone('9-file-picker');
@@ -159,6 +184,7 @@ try {
   if (!front().startsWith(PKG + '/')) { adb('shell input keyevent KEYCODE_BACK'); await sleep(1500); }
 
   // Notification through the same path the prayer reminder uses (serviceWorker.ready then showNotification)
+  await ensureApp();
   await ev(`navigator.serviceWorker.ready.then(r=>r.showNotification('اختبار أثر',{body:'فحص الإشعار',tag:'athar-check'})).then(()=>1)`);
   await sleep(2500);
   const nd = adb('shell dumpsys notification --noredact');
@@ -167,6 +193,7 @@ try {
   adb(`shell cmd notification cancel_all ${PKG}`);
 
   // Location for prayer times (permission granted by the test; the emulator reports a fixed place by GPS)
+  await ensureApp();
   for (let i = 0; i < 3; i++) { adb('emu geo fix 34.4668 31.5017'); await sleep(1000); }
   const geo = await ev(`new Promise(ok=>{const t=setInterval(()=>{},1000);navigator.geolocation.getCurrentPosition(p=>{clearInterval(t);ok(p.coords.latitude.toFixed(2)+','+p.coords.longitude.toFixed(2))},e=>{clearInterval(t);ok('error:'+e.code+' '+e.message)},{enableHighAccuracy:true,timeout:30000,maximumAge:600000})})`);
   check('location for prayer times', /^\d/.test(String(geo)), String(geo), /^\d/.test(String(geo)) ? 'app' : 'info');
@@ -176,6 +203,7 @@ try {
   check('reciter audio loads from the internet', /^loaded:[1-4]/.test(String(au)), String(au), /^loaded:[1-4]/.test(String(au)) ? 'app' : 'info');
 
   stage('data stays after closing');
+  await ensureApp();
   await ev(`localStorage.setItem('athar-android-check','kept')`);
   const pid1 = adb(`shell pidof ${PKG}`);
   adb('shell input keyevent KEYCODE_HOME'); await sleep(2500);
