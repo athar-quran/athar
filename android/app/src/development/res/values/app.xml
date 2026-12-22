@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's black theme (v48, theme-color #0e0f10), shown behind the status bar and while the app opens -->
+    <color name="app_bg">#0e0f10</color>
+    <string name="notif_channel" translatable="false">تنبيهات الصلاة</string>
+    <style name="Theme.Athar.App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
