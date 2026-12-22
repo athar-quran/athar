@@ -53,6 +53,8 @@ async function connect() {
 }
 const call = (method, params = {}) => new Promise(r => { const i = ++n; waitIds.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); setTimeout(() => { if (waitIds.has(i)) { waitIds.delete(i); r({}); } }, 30000); });
 const ev = async e => { const r = await call('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); return r.result && r.result.result ? r.result.result.value : undefined; };
+// The same, run as if the person tapped (Android's back button ignores page moves that no tap caused)
+const evg = async e => { const r = await call('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true, userGesture: true }); return r.result && r.result.result ? r.result.result.value : undefined; };
 const shot = async f => { const r = await call('Page.captureScreenshot', { format: 'png' }); if (r.result) fs.writeFileSync(`${dir}/${f}.png`, Buffer.from(r.result.data, 'base64')); };
 const phone = f => { try { execSync(`adb exec-out screencap -p > ${dir}/${f}.png`); } catch {} };
 const MUSHAF = `(()=>[...document.querySelectorAll('#view .qa')].filter(e=>e.getBoundingClientRect().height>0&&e.textContent.trim().length>3).length)()`;
@@ -109,10 +111,64 @@ try {
   check('speech recognition answers (start/error/end)', /end/.test(String(srr)), String(srr));
   check('speech recognition service on this emulator', /start/.test(String(srr)), /service-not-allowed/.test(String(srr)) ? 'no speech service on the emulator; real phones have Google speech' : String(srr), 'info');
 
-  // Location for prayer times (permission granted by the test; the emulator reports a fixed place)
-  adb('emu geo fix 34.4668 31.5017');
-  await sleep(1500);
-  const geo = await ev(`new Promise(ok=>navigator.geolocation.getCurrentPosition(p=>ok(p.coords.latitude.toFixed(2)+','+p.coords.longitude.toFixed(2)),e=>ok('error:'+e.code+' '+e.message),{timeout:20000,maximumAge:0}))`);
+  stage('real use of the native features');
+  // Recitation from the app's own button: Fatiha 1-5, the app starts listening through the bridge
+  await ev(`location.hash='#recite'`); await sleep(1500);
+  await evg(`(document.querySelector('#rs').value='1',document.querySelector('#rf').value='1',document.querySelector('#rt').value='5',document.querySelector('#rgo').click(),1)`);
+  await sleep(6000);
+  const sp = await ev(`JSON.stringify(window.__atharApp.speech)`);
+  await shot('3b-reciting'); phone('3b-reciting-phone');
+  check('recitation button starts listening through Android speech', /"starts":[1-9]/.test(String(sp)) && /start/.test(String(sp).replace('"starts"', '')), String(sp));
+  await ev(`location.hash='#home'`); await sleep(1500);
+
+  // Microphone permission: with it taken away, Android's own question must appear
+  adb(`shell pm revoke ${PKG} android.permission.RECORD_AUDIO`); await sleep(1500); // Android closes the app when a permission is taken away
+  launch(); await sleep(6000);
+  await connect(); await waitMushaf();
+  await evg(`(window.__mic=[],(()=>{const r=new webkitSpeechRecognition();r.onerror=e=>__mic.push('error:'+e.error);r.onend=()=>__mic.push('end');r.start()})(),1)`);
+  await sleep(3000);
+  const ask = front(); phone('7-mic-question');
+  check('Android asks for the microphone the first time', /permissioncontroller|GrantPermissions/i.test(ask), 'in front: ' + ask);
+  adb('shell input keyevent KEYCODE_BACK'); await sleep(2000);
+  const denied = await ev(`(window.__mic||[]).join(',')`);
+  check('saying no to the microphone is handled (no crash)', /not-allowed/.test(String(denied)) && front().startsWith(PKG + '/'), String(denied));
+  adb(`shell pm grant ${PKG} android.permission.RECORD_AUDIO`);
+
+  // Share sheet (backup / prayer calendar)
+  await evg(`(navigator.share({files:[new File(['{"app":"athar-check"}'],'athar-share-check.json',{type:'application/json'})]}),1)`);
+  await sleep(3500);
+  const chooser = front(); phone('8-share-sheet');
+  check('share sheet opens with the file', /Chooser|intentresolver|ResolverActivity/i.test(chooser), 'in front: ' + chooser);
+  adb('shell input keyevent KEYCODE_BACK'); await sleep(2000);
+  if (!front().startsWith(PKG + '/')) { adb('shell input keyevent KEYCODE_BACK'); await sleep(1500); }
+
+  // Saving a file (backup export uses a download link)
+  adb('shell rm -f /sdcard/Download/Athar/athar-save-check.json');
+  await evg(`(()=>{const u=URL.createObjectURL(new Blob(['{"app":"athar-check"}'],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='athar-save-check.json';document.body.appendChild(a);a.click();a.remove();return 1})()`);
+  await sleep(4000);
+  const saved = adb('shell cat /sdcard/Download/Athar/athar-save-check.json');
+  check('a saved file lands in Download/Athar with the right content', saved.includes('athar-check'), saved.slice(0, 60));
+  adb('shell rm -f /sdcard/Download/Athar/athar-save-check.json');
+
+  // Picking a backup file to import
+  await evg(`(()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.click();return 1})()`);
+  await sleep(3500);
+  const picker = front(); phone('9-file-picker');
+  check('file picker opens for importing a backup', /documentsui|Chooser|intentresolver|ResolverActivity/i.test(picker), 'in front: ' + picker);
+  adb('shell input keyevent KEYCODE_BACK'); await sleep(2000);
+  if (!front().startsWith(PKG + '/')) { adb('shell input keyevent KEYCODE_BACK'); await sleep(1500); }
+
+  // Notification through the same path the prayer reminder uses (serviceWorker.ready then showNotification)
+  await ev(`navigator.serviceWorker.ready.then(r=>r.showNotification('اختبار أثر',{body:'فحص الإشعار',tag:'athar-check'})).then(()=>1)`);
+  await sleep(2500);
+  const nd = adb('shell dumpsys notification --noredact');
+  phone('10-notification');
+  check('a prayer reminder shows in the notification bar', nd.includes('pkg=' + PKG) && nd.includes('athar-check'), nd.includes('pkg=' + PKG) ? 'posted by the app' : 'not found');
+  adb(`shell cmd notification cancel_all ${PKG}`);
+
+  // Location for prayer times (permission granted by the test; the emulator reports a fixed place by GPS)
+  for (let i = 0; i < 3; i++) { adb('emu geo fix 34.4668 31.5017'); await sleep(1000); }
+  const geo = await ev(`new Promise(ok=>{const t=setInterval(()=>{},1000);navigator.geolocation.getCurrentPosition(p=>{clearInterval(t);ok(p.coords.latitude.toFixed(2)+','+p.coords.longitude.toFixed(2))},e=>{clearInterval(t);ok('error:'+e.code+' '+e.message)},{enableHighAccuracy:true,timeout:30000,maximumAge:600000})})`);
   check('location for prayer times', /^\d/.test(String(geo)), String(geo), /^\d/.test(String(geo)) ? 'app' : 'info');
 
   // Recitation audio from the internet (the emulator runs with no sound card, so playing may not start)
@@ -137,8 +193,8 @@ try {
   check('still inside the app after reopening, no browser', (await ev('location.href') || '').startsWith(START) && front().startsWith(PKG + '/'));
 
   stage('back button');
-  await ev(`location.hash='#home'`); await sleep(1200);
-  await ev(`location.hash='#prefs'`); await sleep(1200);
+  await evg(`location.hash='#home'`); await sleep(1200);
+  await evg(`location.hash='#prefs'`); await sleep(1200);
   adb('shell input keyevent KEYCODE_BACK'); await sleep(1500);
   const afterBack = await ev('location.hash');
   check('back button moves back inside the app', afterBack === '#home' && front().startsWith(PKG + '/'), 'now at ' + afterBack);
