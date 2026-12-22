@@ -21,6 +21,13 @@ test('ayahs to review: appear after an uncorrected mistake, and leave once read 
  await say(page,'تبارك الذي بيده الكتاب وهو على كل شيء قدير الذي خلق الموت والحياة');await page.locator('#rEnd').click();await page.goto('/#errs');await expect(page.locator('.wk')).toHaveCount(1);await expect(page.locator('.wk')).toContainText('آية ١');await expect(page.locator('.stat .grn').first()).toHaveText(/^[٠-٩٫.]+٪$/);
  await page.locator('.wk a').click();await page.locator('#rmic').click();if(await page.locator('#vOk').isVisible())await page.locator('#vOk').click();await page.waitForTimeout(1200);await say(page,'تبارك الذي بيده الملك وهو على كل شيء قدير');
  await expect.poll(async()=>Object.keys((await state(page)).errs?.['67']||{}).length).toBe(0);await page.goto('/#errs');await expect(page.locator('.wk')).toHaveCount(0);expect(e).toEqual([])});
+test.describe('live text of the ATHAR engine',()=>{test.use({bypassCSP:true,serviceWorkers:'block'});
+/* متغيرات التطبيق مغلقة على الصفحة، فنفتح للاختبار نافذة عليها: محرك أثر مختار، والكلام يصل كما يصل منه */
+test('live text that drops a word for a moment does not hide swapped words',async({page})=>{const e=watch(page);await fakeMic(page);
+ await page.route(u=>u.pathname==='/',async r=>{const h=fs.readFileSync(path.join(root,'out/index.html'),'utf8'),i=h.lastIndexOf('}\n</script>');expect(i).toBeGreaterThan(0);await r.fulfill({contentType:'text/html; charset=utf-8',body:h.slice(0,i)+'window.__ev=c=>eval(c);'+h.slice(i)})});
+ await startRec(page,'r15-52-52');
+ const on=await page.evaluate(()=>window.__ev(`(()=>{S.prefs.asr='quran';if(!aeOn())return false;for(const t of['اذ دخلوا عليه فقالوا','اذ دخلوا عليه فقالوا قال سلما','سلما انل','فقالوا قال سلما انا منكم'])partialText(t,false,[]);handleText('فقالوا قال سلما',.9,[],false,[]);handleText('انا منكم وجلون',.9,[],false,[]);return true})()`));expect(on).toBe(true);
+ await page.locator('#rEnd').click();const st=await state(page);expect(st.sessions[0].mistakes.map(m=>[m.kind,m.a])).toEqual([['order',52]]);expect(e).toEqual([])})});
 test('an unclear start never jumps',async({page})=>{await fakeMic(page);await startRec(page,'r1-1-7');await say(page,'قال ان الله');await page.waitForTimeout(800);await expect(page).toHaveURL(/#p1$|#r1-1-7$/);await expect(page.locator('#rHop')).toHaveCount(0)});
 test('an interrupted session can be continued with its words and mistakes',async({page})=>{const e=watch(page);await fakeMic(page);await startRec(page,'r67-1-5');
  await say(page,'تبارك الذي بيده الملك وهو على كل شيء قدير');await expect(page.locator('.rcq .w.ok')).toHaveCount(9);

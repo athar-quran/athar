@@ -1502,14 +1502,14 @@ function isSwap(p,ts,j){const W=RC.words,x=W[p],z=W[p+1],t=ts[j],u=ts[j+1];if(!x
 function isExtra(x,t){return t.n.length>=3&&!LETTERS.test(t.l)&&sim(x.n,t.n)<.6&&!!VOC&&VOC.has(t.n)}
 /* القارئ انتقل لموضع آخر في القرآن (آية متشابهة مثلاً): نبحث بكلامه من مكان الخطأ، ونقبل موضعاً واحداً واضحاً فقط */
 function farPlace(q,p){const n0=q.length;q=(RC.un||[]).concat(q).slice(-24);if(!QIX||q.length<4)return null;const r=detFind(q);if(!r||!r.hit)return null;const h=r.hit,x=RC.words[p];if(x&&h.s===RC.s&&Math.abs(h.a-x.a)<=1)return null;return{s:h.s,a:h.a,k:h.k,txt:q.slice(h.j).map(t=>t.raw).join(' '),far:n0}}
-function dry(ts,judge,low){const W=RC.words;let p=RC.p0,j=0,ex=0,ev=null;const xs=[],rs=[];
+function dry(ts,judge,low){const W=RC.words;let p=RC.p0,j=0,ex=0,ev=null,sw=false;const xs=[],rs=[];
  if(RC.bl){const b=W[p];for(let q=0;b&&q<ts.length;q++){const m=matchAt(p,ts,q);if(m&&m.q===2&&(b.n.length>=3||ts.length<=2||(q&&W[p-1]&&same(W[p-1].n,ts[q-1].n)===2)||(ts[q+m.t]&&matchAt(p+m.k,ts,q+m.t)))){j=q;break}}}
  while(j<ts.length&&p<W.length){const t=ts[j],x=W[p],m=matchAt(p,ts,j);
   if(m&&m.q===2){p+=m.k;j+=m.t;continue}
   const pf=preface(p,ts,j);if(pf){j+=pf;continue}
   if(p&&W[p-1].muq&&LETTERS.test(t.l)){j++;continue}
   if(isRepeat(p,ts,j)){if(judge){const l=rs[rs.length-1];if(l&&l.p===p&&l.j===j-1){l.got+=' '+t.raw;l.j=j}else rs.push({p,j,got:t.raw})}j++;continue}
-  if(isSwap(p,ts,j)){if(judge)ev=low?{type:'rev',got:t.raw,n:t.n}:{type:'order',got:t.raw+' '+ts[j+1].raw};break}
+  if(isSwap(p,ts,j)){sw=true;if(judge)ev=low?{type:'rev',got:t.raw,n:t.n}:{type:'order',got:t.raw+' '+ts[j+1].raw};break}
   if(judge&&!j&&p&&!m&&ts.length>1&&same(W[p-1].n,t.n)===2){j++;continue}/* آخر كلمة قُرئت، أعادها المحرك في أول النص الجديد */
   const n1=ts[j+1]&&matchAt(p,ts,j+1);if(n1&&n1.q===2){ex++;if(isExtra(x,t))xs.push({p,got:t.raw,n:t.n});j++;continue} /* صحّح نفسه فوراً، أو كلمة زائدة */
   if(!judge)break;
@@ -1520,7 +1520,7 @@ function dry(ts,judge,low){const W=RC.words;let p=RC.p0,j=0,ex=0,ev=null;const x
   if(!low&&!x.muq&&ts[j+1]&&matchAt(p+1,ts,j+1)){if(sim(x.n,t.n)>=.6){if(VOC&&!VOC.has(t.n)&&x.n[0]===t.n[0]){p++;j++;continue}ev={type:'rev',got:t.raw,n:t.n}}else ev={type:'wrong',got:t.raw,n:t.n};break}
   ev={type:'rev',got:t.raw,n:t.n};break}
  if(judge&&ev&&(ev.type==='wrong'||ev.type==='rev')&&!ev.lost){const al=farPlace(ts.slice(j),p);if(al)ev.alt=al}
- return{p,ev,ex,xs,rs,j,ts}}
+ return{p,ev,ex,xs,rs,j,ts,sw}}
 /* تكرار كلمات قُرئت (للتنفس أو التثبيت): ملاحظة لا خطأ */
 function applyRs(rs){for(const r of rs||[]){const x=RC.words[r.p-1];if(x)note('r'+r.p+':'+r.got,{kind:'rep',a:x.a,got:r.got})}}
 /* ===== القارئ أكمل بعد خطأ =====
@@ -1566,14 +1566,16 @@ function applyXs(xs,low){if(low||!xs||!xs.length)return;let x0=null;for(const e 
  if(x0){beep(220,.12);if(!RC.msg){say('extra',x0);const r=RC;setTimeout(()=>{if(RC===r&&r.msg==='extra')say('')},4000)}}}
 /* أفضل قراءة من بدائل محرك الصوت: الأبعد تقدماً، ثم الأقل اتهاماً */
 /* المحرك قد يحذف أول النص بعد أن ثبت، فيبدأ النص الجديد من بعد كلمات قُبلت ولا يصل إلى الموضع الحالي. عندها نبحث من أي كلمة سابقة يبدأ، حتى لا تُحسب كلمة واحدة مرتين */
-function dry2(ts,judge,low){const a=dry(ts,judge,low),k=RC.p0;if(a.p>=RC.p)return a;try{for(let i=Math.max(0,RC.p-12);i<=RC.p;i++){RC.p0=i;const b=dry(ts,judge,low);if(b.p>RC.p||(b.p===RC.p&&i<RC.p))return b;if(i<RC.p&&b.p>i&&!b.ev&&b.j>=ts.length)return a/* كله كلام قُبل من قبل */}}finally{RC.p0=k}return a}
+function dry2(ts,judge,low){const a=dry(ts,judge,low),k=RC.p0;if(a.p>=RC.p)return a;try{for(let i=Math.max(0,RC.p-12);i<=RC.p;i++){RC.p0=i;const b=dry(ts,judge,low);if(!judge&&b.ex)continue;/* نص لم يثبت: لا نتخطى فيه كلمة لا تطابق */if(b.p>RC.p||(b.p===RC.p&&i<RC.p))return b;if(i<RC.p&&b.p>i&&!b.ev&&b.j>=ts.length)return a/* كله كلام قُبل من قبل */}}finally{RC.p0=k}return a}
 function bestOf(lists,judge,low){const rank=e=>!e?0:e.type==='rev'?1:2;let b=null;for(const l of lists){const r=dry2(l.slice(RC.tb),judge,low);if(!b||r.p>b.p||(r.p===b.p&&rank(r.ev)<rank(b.ev)))b=r}return b}
 /* open: القارئ ما زال ينطق آخر كلمة (مدّ طويل مثلاً)، فلا نحكم عليها قبل أن تنتهي */
 function partialText(text,open,c){if(DET)return detFeed(text,false);if(!RC||!RC.run)return;const ts=toks(text,c);RC.ltx=open?ts.slice(0,-1):ts;RC.lt=RC.ltx.length;const e=$('#rpart');/* محرك أثر يعيد كتابة كلماته الجزئية كل لحظة: لا نعرض كلاماً لم يثبت */if(e&&!aeOn())e.textContent=ts.slice(-6).map(t=>t.raw).join(' ');
  if(!ts.length)return;bsmHeard(ts);
  /* أسمعك الآن؛ وإذا توقف الكلام الجزئي قليلاً: أتحقق من الكلمات، ثم نعود للاستماع */
  RC.heard=Date.now();phase('hear');clearTimeout(RC.t3);const r0=RC;RC.t3=setTimeout(()=>{if(RC===r0&&r0.run&&r0.ph==='hear'){phase('check');r0.t3=setTimeout(()=>{if(RC===r0&&r0.ph==='check')phase('listen')},2200)}},700);
- const r=dry2(ts.slice(RC.tb),false),p0=RC.p;if(advance(r.p)){say('');if((RC.un||[]).length)RC.lu={p:p0,un:RC.un};RC.un=[];progress()}
+ const r=dry2(ts.slice(RC.tb),false),p0=RC.p;
+ /* ظهرت كلمتان بعكس ترتيبهما: المحرك قد يُسقط أولاهما لحظة وهو يعيد الكتابة، فلا نقبل ما بعدها حتى يثبت النص */if(aeOn()&&RC.sw===p0&&r.p>p0&&r.p<p0+5)r.p=p0;if(r.sw)RC.sw=r.p;
+ if(advance(r.p)){say('');if((RC.un||[]).length)RC.lu={p:p0,un:RC.un};RC.un=[];progress()}
  else if(RC.ltx.length-RC.tb>=3){/* متوقفون عند كلمة والقارئ مستمر: لا ننتظر سكوته */const q=dry(RC.ltx.slice(RC.tb),true);if(q.ev&&q.p===RC.p&&passOn((RC.un||[]).concat(q.ts.slice(q.j)))&&judge(q,false,false)===false){resetUtt(RC.lt);progress()}}
  /* لا ننتظر النتيجة النهائية (تتأخر على الآيفون حتى يسكت القارئ): إذا ثبت الكلام نحكم على المؤكد أولاً، ثم على غير الواضح */
  clearTimeout(RC.t1);clearTimeout(RC.t2);const rc=RC;RC.t1=setTimeout(()=>{if(RC===rc)settle(false)},1200);RC.t2=setTimeout(()=>{if(RC===rc)settle(true)},2600)}
@@ -1639,7 +1641,7 @@ function handleText(text,conf,alts,cont,c){if(DET)return detFeed(text,true);if(!
  if(lists.length)bsmHeard(lists[0]);
  if(lists.length){let r=bestOf(lists,true,low);while(r.p>=RC.words.length&&S.prefs.autoNext&&extendRC())r=bestOf(lists,true,low);
   if(r.p>=RC.p){const h=judge(r,low,true);if(h){hop(h,0);return}}}
- if(lists.length)RC.heard=Date.now();clearTimeout(RC.t3);resetUtt(left);if(RC){phase('listen');progress()}}
+ if(lists.length)RC.heard=Date.now();clearTimeout(RC.t3);resetUtt(left);if(RC){RC.sw=-1;phase('listen');progress()}}
 /* وقوف عند الكلمة: أحمر إن تأكد الخطأ، ذهبي إن لم يتأكد */
 function applyEv(ev,low){const x=RC.words[RC.p];if(!x)return;x.alt=ev.alt||null;if(ev.alt)note('j'+x.a+':'+ev.alt.s+':'+ev.alt.a,{kind:'jump',a:x.a,s2:ev.alt.s,a2:ev.alt.a});if(x.st==='bad'){say('bad',x);return}
  if(ev.type==='rev'){x.rv=(x.rv||0)+1;const twice=x.rv>1&&!low&&!x.muq&&!x.low&&(ev.lost?x.lost:ev.n&&x.hn&&sim(x.hn,ev.n)>=.8);x.hn=ev.n;x.low=low;x.lost=!!ev.lost;
