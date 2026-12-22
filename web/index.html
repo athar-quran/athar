@@ -132,6 +132,7 @@ h3.s a,h3.s button{font-size:15px;color:var(--mute);font-weight:400;min-height:4
 .mbar{display:flex;align-items:center;gap:4px;padding:8px 8px;background:var(--bg);border-bottom:1px solid var(--line)}
 .minfo{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 12px;text-align:start;min-height:52px}
 .minfo b{font:19px/1.3 "Amiri Quran",Amiri,serif;display:block;font-weight:400}
+.minfo .may{font:700 12px Tajawal,sans-serif;color:var(--em);margin-inline-start:8px;padding:1px 7px;border:1px solid var(--em);border-radius:10px;vertical-align:middle;white-space:nowrap}
 .minfo small{color:var(--mute);font-size:12px}
 .page{background:var(--qbg);margin:12px;border:1px solid var(--line);border-radius:6px;padding:18px 14px 12px;box-shadow:inset 0 0 0 4px var(--bg),inset 0 0 0 5px var(--fr2)}
 .qtext{font-family:"Amiri Quran",Amiri,serif;font-size:var(--qs,26px);line-height:2.3;text-align:justify;text-align-last:center;direction:rtl}
@@ -1551,9 +1552,12 @@ function paint(){if(!RC)return;$$('.rcq .w').forEach(e=>{const k=+e.dataset.k,x=
  /* الآية الحالية مظللة بخلفية خفيفة */const cw=RC.words[RC.p];$$('.rcq').forEach(e=>{const[b,n]=RC.ix.get(+e.dataset.a);let c=0;for(let k=b;k<n;k++)if(RC.words[k].st==='bad')c++;e.classList.toggle('abad',c>1&&c>=(n-b)/2);e.classList.toggle('now',!!cw&&+e.dataset.a===cw.a)});
  const n=$('#rErrN');if(n){const c=RC.mistakes.filter(m=>!m.rm).length;n.textContent=c?num(c):''}}
 /* يعرض الصفحة التي فيها الكلمة k دون مغادرة المصحف */
-function showAt(k){const x=RC.words[Math.min(k,RC.words.length-1)];if(S.prefs.mode==='page'){const p=pageOf(RC.s,x.a);history.replaceState(null,'','#p'+p);vPage(p)}else{history.replaceState(null,'','#s'+RC.s+'-'+x.a);vText(RC.s,x.a)}follow(true)}
+function showAt(k){const x=RC.words[Math.min(k,RC.words.length-1)];if(S.prefs.mode==='page'){const p=pageOf(RC.s,x.a);history.replaceState(null,'','#p'+p);vPage(p)}else{history.replaceState(null,'','#s'+RC.s+'-'+x.a);vText(RC.s,x.a)}follow(true);rcHead()}
 function follow(now){const e=RC&&RC.p<RC.words.length&&wEl(RC.p);if(!e)return;const r=e.getBoundingClientRect();if(r.top<100||r.bottom>innerHeight-230)e.scrollIntoView({block:'center',behavior:now?'auto':'smooth'})}
-function progress(){commitRC();RC.lastProg=Date.now();paint();
+/* رقم الآية التي يقرؤها القارئ الآن، بجانب اسم السورة فوق، ويتحدّث مع كل كلمة */
+function rcHead(){const n=$('#mName');if(!n)return;const live=RC&&RC.start&&RC.words.length,x=live&&RC.words[Math.min(RC.p,RC.words.length-1)],s=live?RC.s:0;
+ const h=live?`${esc(SUR(s).name)}<span class="may" id="mAy">${tr('آية','Ayah')} ${num(x.a)}</span>`:null;if(h&&n.innerHTML!==h)n.innerHTML=h;else if(!h&&$('#mAy'))$('#mAy').remove()}
+function progress(){commitRC();RC.lastProg=Date.now();paint();rcHead();
  if(RC.p>=RC.words.length&&!(S.prefs.autoNext&&RC.run&&extendRC())){if(RC.fin)return;RC.fin=true;const r=RC;beep(880,.15);setTimeout(()=>{if(RC===r)endRecite(true)},700);return}
  if(wEl(RC.p)||!RC.words[RC.p].d)follow();else if(!RC.tt){const r=RC;RC.tt=setTimeout(()=>{r.tt=null;if(RC===r&&RC.p<RC.words.length&&!wEl(RC.p))showAt(RC.p)},500)}}
 /* رسالة المعلم فوق أزرار التحكم */
@@ -1621,7 +1625,7 @@ function commitRC(){const r=RC;if(!r||r.hold)return;let ch=false;for(const[a,[b,
  if(ch)save()}
 function uncommit(ays){const r=RC;let ch=false;ays.forEach(a=>r.cs.delete(a));for(const k of [...r.ae])if(ays.has(parseInt(k))){if(delErr(r.s,k))ch=true;r.ae.delete(k)}if(ch)save()}
 /* إنهاء: نحفظ الجلسة دائماً، ونعرض الملخص إذا طلبه القارئ أو أكمل المقطع */
-function endRecite(show){if(!RC)return;const r=RC;r.hold=false;if(r.run){try{DICT.stop()}catch(e){}}closeSeg();wake(false);[r.t1,r.t2,r.t3,r.tt].forEach(clearTimeout);clearInterval(r.tick);commitRC();RC=null;document.body.classList.remove('rc-on');const pn=$('#rcp');if(pn)pn.remove();undecor();
+function endRecite(show){if(!RC)return;const r=RC;r.hold=false;if(r.run){try{DICT.stop()}catch(e){}}closeSeg();wake(false);[r.t1,r.t2,r.t3,r.tt].forEach(clearTimeout);clearInterval(r.tick);commitRC();RC=null;document.body.classList.remove('rc-on');const pn=$('#rcp');if(pn)pn.remove();undecor();rcHead();
  const mN=r.mistakes.filter(m=>!m.rm).length,done=r.words.filter(x=>x.st&&x.st!=='rev'),okN=done.filter(x=>x.st==='ok').length;if(!r.start||!done.length){if(show)toast(tr('لم تبدأ القراءة بعد','Nothing recited yet'));return}
  const ay=new Set(done.map(x=>x.a)),pg=new Set([...ay].map(a=>pageOf(r.s,a))),dur=Math.max(r.dur,5),full=[...r.ix.values()].filter(([b,e])=>r.words.slice(b,e).every(x=>x.st&&x.st!=='rev')).length,last=r.words[Math.max(0,r.p-1)].a;
  S.sessions.push({id:uid(),type:'tasmee',start:r.start,end:Date.now(),dur,surahs:[r.s],s:r.s,from:r.f,to:last<r.f?r.f:last,wordsN:done.length,okN,ayahsN:ay.size,pagesN:pg.size,hid:r.hid,cv:toCv([...r.ix].filter(([,[b,e]])=>{const w=r.words.slice(b,e);return w.every(x=>x.st&&x.st!=='rev')&&!w.some(x=>x.self)&&w.filter(x=>x.st==='ok').length>=w.length*.5}).map(([a])=>fidx(r.s,a))),mistakes:r.mistakes.slice(0,300)});if(memSet(r.s).size)S.review[r.s]=Date.now();save();checkOnceGoals();if(!show)return;
