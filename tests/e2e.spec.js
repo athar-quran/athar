@@ -61,6 +61,34 @@ test('recitation: live ayah number in the header and turning pages while recitin
  for(let i=1;i<12;i++)await sayF(page,txt[i]);await expect(ay).toHaveText('آية ١٣');await expect(page).toHaveURL(/#p563$/);
  await sayF(page,txt[12]);await expect(ay).toHaveText('آية ١٤');await expect(page.locator('.rcq .w.bad')).toHaveCount(0);
  await page.locator('#rEnd').click();await expect(ay).toHaveCount(0);expect(e).toEqual([])});
+test('memorizing: real hiding, hidden basmala, hint that hides again, reveal after the ayah',async({page})=>{const e=watch(page);await fakeMic(page);await startRec(page,'r67-1-5');
+ const bsm=page.locator('.bsm[data-s="67"]'),hd=page.locator('.rcq .w.hd');
+ await expect(bsm).toHaveClass(/\brch\b/);await expect(bsm).toHaveAttribute('aria-hidden','true');
+ expect(await hd.count()).toBeGreaterThan(20);await expect(hd.first()).toHaveAttribute('aria-hidden','true');
+ expect(await hd.first().evaluate(el=>getComputedStyle(el).userSelect)).toBe('none');
+ /* تحديد الصفحة كلها ونسخها لا يكشف الكلمات المخفية */
+ expect(await page.evaluate(()=>{const s=getSelection();s.selectAllChildren(document.querySelector('#view'));const t=s.toString().normalize('NFD').replace(/[\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/g,'');s.removeAllRanges();return ['تبرك','تبارك','بيده','قدير','الرحيم'].filter(w=>t.includes(w))})).toEqual([]);
+ await page.evaluate(()=>{const x=[{transcript:'بسم الله الرحمن',confidence:.9}];x.isFinal=false;window.__r.onresult({resultIndex:0,results:[x]})});await expect(bsm).not.toHaveClass(/\brch\b/);
+ await sayF(page,'بسم الله الرحمن الرحيم تبارك الذي');await expect(page.locator('.rcq .w.ok')).toHaveCount(2);
+ await page.locator('#rPeek').click();await expect(page.locator('.rcq .w.hint')).toHaveCount(1);await expect(page.locator('.rcq .w.hint')).toHaveCount(0,{timeout:5000});
+ await page.locator('#rMore').click();await page.locator('#mAyah').click();await expect(page.locator('#mAyah .tg')).toHaveClass(/\bon\b/);await page.evaluate(()=>closeSheet());
+ await expect(page.locator('.rcq .w.okh')).toHaveCount(2);await sayF(page,'بيده');await expect(page.locator('.rcq .w.okh')).toHaveCount(3);await expect(page.locator('.rcq .w.ok')).toHaveCount(0);
+ await sayF(page,'الملك وهو على كل شيء قدير');await expect(page.locator('.rcq .w.ok')).toHaveCount(9);await expect(page.locator('.rcq .w.okh')).toHaveCount(0);
+ await page.locator('#rEnd').click();await expect(page.locator('.bsm.rch')).toHaveCount(0);await expect(page.locator('.w.hd')).toHaveCount(0);expect(e).toEqual([])});
+test('memorization mistakes: swap with attached waw, forgotten word, repeat and early stop are notes',async({page})=>{const e=watch(page);await fakeMic(page);await startRec(page,'r67-1-5');
+ await sayF(page,'تبارك الذي بيده الملك وهو على كل شيء قدير');await expect(page.locator('.rcq .w.ok')).toHaveCount(9);
+ /* «الموت والحياة» بعكس الترتيب، والواو انتقلت */
+ await sayF(page,'الذي خلق الحياة الموت');await expect(page.locator('#rmsg')).toContainText('قدّمت وأخّرت');await expect(page.locator('#rmsg')).toContainText('الحياة الموت');await expect(page.locator('.rcq .w.bad')).toHaveCount(2);
+ await sayF(page,'الموت والحياة ليبلوكم ايكم احسن عملا وهو العزيز الغفور');await expect(page.locator('.rcq .w.bad')).toHaveCount(0);
+ /* تكرار للتثبيت: ملاحظة لا خطأ */
+ await sayF(page,'العزيز الغفور الذي خلق سبع');await expect(page.locator('.rcq .w.bad')).toHaveCount(0);
+ /* تلميح = كلمة منسية */
+ await page.locator('#rPeek').click();await sayF(page,'سماوات طباقا');
+ await page.locator('#rErr').click();const sh=page.locator('#sheetRoot');await expect(sh).toContainText('تقديم وتأخير');await expect(sh).toContainText('منسية');await expect(sh).toContainText('كرّرت');await expect(sh).toContainText('لا تُحسب أخطاء');
+ await page.evaluate(()=>closeSheet());await page.locator('#rEnd').click();
+ await expect(sh).toContainText('نسيت كلمة (طلبت تلميحاً)');await expect(sh).toContainText('قرأت:');await expect(sh).toContainText('قبل نهاية المقطع');
+ const last=await page.evaluate(()=>{const st=JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>/\.state$/.test(k))));return st.sessions[st.sessions.length-1]});
+ expect(last.mistakes.filter(m=>!m.rm).map(m=>m.kind)).toEqual(['order','forgot']);expect(last.notes.map(n=>n.kind).sort()).toEqual(['rep','stop']);expect(e).toEqual([])});
 /* ===== المصحف: كل الصفحات، النص، الترتيب، ألوان التجويد ===== */
 const tjReady=p=>expect(p.locator('#view .qa .tw').first()).toBeAttached({timeout:30000});
 test('all 604 Mushaf pages: ayah order, source text and every tajweed colour',async({page})=>{const e=watch(page);await page.goto('/#p1');await ready(page);await tjReady(page);
