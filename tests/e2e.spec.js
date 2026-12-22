@@ -1,6 +1,7 @@
 /* التطبيق الحقيقي + مكتبات Firebase الحقيقية + المحاكي الرسمي */
 const{test,expect}=require('@playwright/test');
-const watch=p=>{const e=[];p.on('pageerror',x=>e.push('pageerror '+x.message));p.on('console',m=>{if(m.type()==='error'&&!/cdn\.islamic\.network|fonts\.g|net::ERR/.test(m.text()+(m.location().url||'')))e.push(m.text())});return e};
+/* apis.google.com/js/gen_204: إحصاء ترسله مكتبة Google أحياناً، وسياسة الأمان عندنا تمنعه كما نريد. ليس خطأ في التطبيق */
+const watch=p=>{const e=[];p.on('pageerror',x=>e.push('pageerror '+x.message));p.on('console',m=>{if(m.type()==='error'&&!/cdn\.islamic\.network|fonts\.g|net::ERR|apis\.google\.com\/js\/gen_204/.test(m.text()+(m.location().url||'')))e.push(m.text())});return e};
 /* الصفحة جاهزة إذا ظهر فيها أي عنصر. (صفحة البحث تبدأ بخانة بحث فارغة بلا نص، فلا نشترط وجود نص) */
 const ready=p=>expect(p.locator('#view > *').first()).toBeVisible({timeout:30000});
 const state=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('athar.state')||'{}'));

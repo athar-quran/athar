@@ -17,6 +17,10 @@ test('another surah than the open one: moves there by itself only when nothing w
  await say(page,'اذا جاء نصر الله والفتح ورايت الناس يدخلون في دين الله افواجا');
  await expect(page).toHaveURL(/#p603$/);await expect(page.locator('.rcq .w.bad')).toHaveCount(0);await expect.poll(()=>page.locator('.rcq .w.ok').count()).toBeGreaterThanOrEqual(12);
  await page.locator('#rEnd').click();const st=await state(page);expect(st.sessions.length).toBe(1);expect([st.sessions[0].s,st.sessions[0].mistakes.length]).toEqual([110,0]);expect(e).toEqual([])});
+test('ayahs to review: appear after an uncorrected mistake, and leave once read correctly',async({page})=>{const e=watch(page);await fakeMic(page);await startRec(page,'r67-1-5');
+ await say(page,'تبارك الذي بيده الكتاب وهو على كل شيء قدير الذي خلق الموت والحياة');await page.locator('#rEnd').click();await page.goto('/#errs');await expect(page.locator('.wk')).toHaveCount(1);await expect(page.locator('.wk')).toContainText('آية ١');await expect(page.locator('.stat .grn').first()).toHaveText(/^[٠-٩٫.]+٪$/);
+ await page.locator('.wk a').click();await page.locator('#rmic').click();if(await page.locator('#vOk').isVisible())await page.locator('#vOk').click();await page.waitForTimeout(1200);await say(page,'تبارك الذي بيده الملك وهو على كل شيء قدير');
+ await expect.poll(async()=>Object.keys((await state(page)).errs?.['67']||{}).length).toBe(0);await page.goto('/#errs');await expect(page.locator('.wk')).toHaveCount(0);expect(e).toEqual([])});
 test('an unclear start never jumps',async({page})=>{await fakeMic(page);await startRec(page,'r1-1-7');await say(page,'قال ان الله');await page.waitForTimeout(800);await expect(page).toHaveURL(/#p1$|#r1-1-7$/);await expect(page.locator('#rHop')).toHaveCount(0)});
 test('an interrupted session can be continued with its words and mistakes',async({page})=>{const e=watch(page);await fakeMic(page);await startRec(page,'r67-1-5');
  await say(page,'تبارك الذي بيده الملك وهو على كل شيء قدير');await expect(page.locator('.rcq .w.ok')).toHaveCount(9);
