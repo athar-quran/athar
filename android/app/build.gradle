@@ -21,12 +21,14 @@ android {
             resValue 'string', 'app_name', 'أثر'
             resValue 'string', 'launch_url', 'https://eyad0566991978-ops.github.io/athar/'
         }
+        // النسخة التجريبية: تطبيق مستقل. ملفات التطبيق كلها داخل الـ APK (src/development/assets/www)
+        // وبتنفتح بـ WebView داخلي من عنوان محلي، مش من الموقع ولا من Chrome. الإنترنت بس للصوت والخطوط.
         development {
             dimension = 'env'
             applicationIdSuffix = '.dev'
-            manifestPlaceholders = [host: 'eyad0566991978-ops.github.io', path: '/athar/beta/']
+            versionNameSuffix = '-v52'
             resValue 'string', 'app_name', 'أثر تجريبي'
-            resValue 'string', 'launch_url', 'https://eyad0566991978-ops.github.io/athar/beta/'
+            resValue 'string', 'launch_url', 'https://appassets.androidplatform.net/assets/www/index.html'
         }
     }
     buildFeatures { resValues = true }
@@ -52,4 +54,9 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 
-dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }
+dependencies {
+    // الإصدار الأساسي (production) ما تغيّر: لسا TWA بيفتح الموقع
+    productionImplementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+    developmentImplementation 'androidx.webkit:webkit:1.12.1'
+    developmentImplementation 'androidx.core:core:1.13.1'
+}
