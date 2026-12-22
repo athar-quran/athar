@@ -11,3 +11,9 @@ android/local.properties
 training/runs/
 training/data/
 __pycache__/
+# copies made before a build (the originals are in the root)
+/mobile/
+/web/quran.json
+/web/hafs.json
+/web/tafsir.json
+/web/adhkar.json
