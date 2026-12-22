@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import BASMALA_TOKENS, Canon, load_quran  # noqa: E402
 
 SR = 16000
-SEED = 20261219
+SEED = int(os.environ.get("ATHAR_SEED", 20261219))  # another seed = other ayahs: a set nothing was tuned on
 RECITERS = [
     "Alafasy_128kbps", "Husary_64kbps", "Minshawy_Murattal_128kbps", "Abdul_Basit_Murattal_64kbps",
     "Saood_ash-Shuraym_128kbps", "Abu_Bakr_Ash-Shaatree_128kbps", "Mohammad_al_Tablaway_128kbps", "Hani_Rifai_192kbps",
@@ -266,7 +266,8 @@ def main():
             save(f"err_skip_ayah_{r_i}_{s:03d}_{a:03d}", join(xs[0], gap, xs[2]), "mistake", "skip_ayah", folder, s, a,
                  refs[0] + refs[2], full, [{"type": "skip_ayah", "pos": len(refs[0]), "len": len(refs[1])}])
 
-    learners(out, quran, canon, save, rng)
+    if not os.environ.get("ATHAR_NO_LEARNERS"):
+        learners(out, quran, canon, save, rng)
 
     with open(out / "manifest.jsonl", "w", encoding="utf-8") as f:
         for m in manifest:

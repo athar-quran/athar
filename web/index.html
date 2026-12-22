@@ -1503,6 +1503,7 @@ function dry(ts,judge,low){const W=RC.words;let p=RC.p0,j=0,ex=0,ev=null;const x
   if(p&&W[p-1].muq&&LETTERS.test(t.l)){j++;continue}
   if(isRepeat(p,ts,j)){if(judge){const l=rs[rs.length-1];if(l&&l.p===p&&l.j===j-1){l.got+=' '+t.raw;l.j=j}else rs.push({p,j,got:t.raw})}j++;continue}
   if(isSwap(p,ts,j)){if(judge)ev=low?{type:'rev',got:t.raw,n:t.n}:{type:'order',got:t.raw+' '+ts[j+1].raw};break}
+  if(judge&&!j&&p&&!m&&ts.length>1&&same(W[p-1].n,t.n)===2){j++;continue}/* آخر كلمة قُرئت، أعادها المحرك في أول النص الجديد */
   const n1=ts[j+1]&&matchAt(p,ts,j+1);if(n1&&n1.q===2){ex++;if(isExtra(x,t))xs.push({p,got:t.raw,n:t.n});j++;continue} /* صحّح نفسه فوراً، أو كلمة زائدة */
   if(!judge)break;
   if(t.low&&!m){j++;continue}/* صوت غير واضح لا يطابق شيئاً: لا نقاطع القارئ بسببه */
@@ -1531,12 +1532,18 @@ function sortOut(p,f,H){const W=RC.words;/* كلمات أعادها القارئ
  /* كلمة «ناقصة» لكنها سُمعت في غير مكانها: تقديم وتأخير */out.forEach((o,u)=>{if(o.st==='ok'||o.st==='unk')return;const h=H.findIndex((t,q)=>same(W[p+u].n,t.n)===2&&W[p+u].n.length>1);if(h>=0&&out.some((v,z)=>v.st==='ok'&&Math.abs(z-u)===1)){o.st='order';o.got=H.slice(Math.max(0,h-1),h+1).map(t=>t.raw).join(' ')}
   /* حرف واحد (و، ف…) يسقط من محرك الصوت كثيراً: لا نحكم */else if(o.st==='missed'&&W[p+u].n.length<2)o.st='unk'});return out}
 function applyRes(p,res){let bad=0;res.forEach((o,i)=>{const x=RC.words[p+i];if(o.st==='ok'){if(x.st!=='bad'){x.st='ok';x.hint=false}}else if(o.st==='unk'){if(x.st!=='bad')x.st='unk'}else{if(x.st!=='bad')bad++;flag(x,o.st,o.got||'')}});return bad}
+/* تقديم وتأخير وصل على دفعتين: وقفنا عند كلمة وسُمعت التي بعدها، ثم قُرئت الكلمة وسقطت التالية. خطأ واحد للكلمتين */
+function swapLate(r){const W=RC.words,ev=r.ev,z=W[r.p],y=W[r.p-1];if(!ev||ev.type!=='missed'||ev.to!==r.p+1||!y||y.a!==z.a||z.n.length<2||y.n.length<2)return false;
+ const u=r.p===RC.p+1&&(RC.un||[]).length?RC.un:RC.lu&&RC.lu.p===r.p-1?RC.lu.un:[],h=u.find(t=>same(z.n,t.n)===2);if(!h)return false;
+ advance(r.p);const got=h.raw+' '+norm(y.w),m=RC.mistakes.find(m=>m.a===y.a&&m.w===y.i&&m.kind!=='extra'&&m.kind!=='forgot');if(m){m.kind='order';m.got=got;delete m.fx;y.st='bad';y.kind='order';y.got=got;y.fixed=false}else flag(y,'order',got);
+ z.st='bad';z.kind='order';z.got='';z.err=true;RC.lu=null;RC.un=[];RC.p=RC.p0=ev.to;RC.bl=false;RC.lh=-1;say('');passSay(y);return true}
 /* يحكم على كلام اكتمل. يرجع true إذا انتقلت الجلسة لموضع آخر. all=false: المؤكد فقط */
 function judge(r,low,all){for(let g=0;g<6;g++){if(r.p<RC.p)return null;const T=(r.p>RC.p?[]:RC.un||[]).concat(r.ts.slice(r.j));
   if(r.p===RC.p&&!r.ev&&!T.length)return false;const mv=r.p>RC.p;
   const p0=RC.p;RC.p=r.p;let o=r.ev?passOn(T):null;
   /* يبدو أن كلمات سقطت: إن كانت كلها سُمعت أو غير مؤكدة، فلا خطأ ونكمل */if(!o&&r.ev&&r.ev.type==='missed'){const h=mv?0:(RC.un||[]).length;r.ev.res=sortOut(r.p,r.ev.to,T.slice(0,h));if(!r.ev.res.some(x=>x.st!=='ok'&&x.st!=='unk'))o={f:r.ev.to,j:h,res:r.ev.res}}RC.p=p0;
   if(!o&&!all&&r.ev&&r.ev.type==='rev')return null;
+  if(!o&&swapLate(r)){r=dry(r.ts.slice(r.j),true,low);continue}
   if(advance(r.p)){say('');RC.un=[]}RC.extra+=r.ex;applyXs(r.xs,low);applyRs(r.rs);
   if(!o){if(r.ev){if(canHop(r.ev.alt))return r.ev.alt;
    /* بداية لا تطابق الموضع المفتوح: قد يكون يقرأ من سورة أخرى، فننتظر كلمات أكثر قبل أي رسالة */if(aeOn()&&T.length<6&&!RC.hopped&&r.ev.type==='rev'&&!RC.words.some(x=>x.st==='ok')){RC.un=T;return false}applyEv(r.ev,low);RC.un=T.slice(-24)}return false}
@@ -1551,13 +1558,15 @@ function advance(to){if(to<=RC.p)return false;for(let k=RC.p;k<to;k++){const x=R
 function applyXs(xs,low){if(low||!xs||!xs.length)return;let x0=null;for(const e of xs){const x=RC.words[e.p],key=e.p+':'+e.n;if(!x||RC.xk.has(key))continue;RC.xk.add(key);x.xg=e.got;x0=x;RC.mistakes.push({s:RC.s,a:x.a,w:x.i,kind:'extra',exp:x.w,d:x.d,got:e.got,t:rcSec()})}
  if(x0){beep(220,.12);if(!RC.msg){say('extra',x0);const r=RC;setTimeout(()=>{if(RC===r&&r.msg==='extra')say('')},4000)}}}
 /* أفضل قراءة من بدائل محرك الصوت: الأبعد تقدماً، ثم الأقل اتهاماً */
-function bestOf(lists,judge,low){const rank=e=>!e?0:e.type==='rev'?1:2;let b=null;for(const l of lists){const r=dry(l.slice(RC.tb),judge,low);if(!b||r.p>b.p||(r.p===b.p&&rank(r.ev)<rank(b.ev)))b=r}return b}
+/* المحرك قد يحذف أول النص بعد أن ثبت، فيبدأ النص الجديد من بعد كلمات قُبلت ولا يصل إلى الموضع الحالي. عندها نبحث من أي كلمة سابقة يبدأ، حتى لا تُحسب كلمة واحدة مرتين */
+function dry2(ts,judge,low){const a=dry(ts,judge,low),k=RC.p0;if(a.p>=RC.p)return a;try{for(let i=Math.max(0,RC.p-12);i<=RC.p;i++){RC.p0=i;const b=dry(ts,judge,low);if(b.p>RC.p||(b.p===RC.p&&i<RC.p))return b;if(i<RC.p&&b.p>i&&!b.ev&&b.j>=ts.length)return a/* كله كلام قُبل من قبل */}}finally{RC.p0=k}return a}
+function bestOf(lists,judge,low){const rank=e=>!e?0:e.type==='rev'?1:2;let b=null;for(const l of lists){const r=dry2(l.slice(RC.tb),judge,low);if(!b||r.p>b.p||(r.p===b.p&&rank(r.ev)<rank(b.ev)))b=r}return b}
 /* open: القارئ ما زال ينطق آخر كلمة (مدّ طويل مثلاً)، فلا نحكم عليها قبل أن تنتهي */
 function partialText(text,open,c){if(DET)return detFeed(text,false);if(!RC||!RC.run)return;const ts=toks(text,c);RC.ltx=open?ts.slice(0,-1):ts;RC.lt=RC.ltx.length;const e=$('#rpart');/* محرك أثر يعيد كتابة كلماته الجزئية كل لحظة: لا نعرض كلاماً لم يثبت */if(e&&!aeOn())e.textContent=ts.slice(-6).map(t=>t.raw).join(' ');
  if(!ts.length)return;bsmHeard(ts);
  /* أسمعك الآن؛ وإذا توقف الكلام الجزئي قليلاً: أتحقق من الكلمات، ثم نعود للاستماع */
  RC.heard=Date.now();phase('hear');clearTimeout(RC.t3);const r0=RC;RC.t3=setTimeout(()=>{if(RC===r0&&r0.run&&r0.ph==='hear'){phase('check');r0.t3=setTimeout(()=>{if(RC===r0&&r0.ph==='check')phase('listen')},2200)}},700);
- const r=dry(ts.slice(RC.tb),false);if(advance(r.p)){say('');RC.un=[];progress()}
+ const r=dry2(ts.slice(RC.tb),false),p0=RC.p;if(advance(r.p)){say('');if((RC.un||[]).length)RC.lu={p:p0,un:RC.un};RC.un=[];progress()}
  else if(RC.ltx.length-RC.tb>=3){/* متوقفون عند كلمة والقارئ مستمر: لا ننتظر سكوته */const q=dry(RC.ltx.slice(RC.tb),true);if(q.ev&&q.p===RC.p&&passOn((RC.un||[]).concat(q.ts.slice(q.j)))&&judge(q,false,false)===false){resetUtt(RC.lt);progress()}}
  /* لا ننتظر النتيجة النهائية (تتأخر على الآيفون حتى يسكت القارئ): إذا ثبت الكلام نحكم على المؤكد أولاً، ثم على غير الواضح */
  clearTimeout(RC.t1);clearTimeout(RC.t2);const rc=RC;RC.t1=setTimeout(()=>{if(RC===rc)settle(false)},1200);RC.t2=setTimeout(()=>{if(RC===rc)settle(true)},2600)}
@@ -1569,7 +1578,7 @@ function forgot(x){if(!RC||!x||x.fg||x.err||(x.st&&x.st!=='rev'))return;x.fg=tru
 /* ملاحظة واحدة لكل موضع (لا تُحسب خطأ) */
 function note(key,n){if(!RC||RC.nk.has(key))return;RC.nk.add(key);RC.notes.push(Object.assign({s:RC.s},n))}
 function peek(){if(!RC)return;const x=RC.words[RC.p];if(!x)return;forgot(x);x.hint=true;paint();follow();clearTimeout(RC.th);const r=RC;RC.th=setTimeout(()=>{if(RC===r&&x.hint&&!x.st&&RC.hide){x.hint=false;paint()}},3000)}
-function settle(all){if(!RC||!RC.run||!RC.ltx)return;const r=dry(RC.ltx.slice(RC.tb),true);if(!r.ev||r.p<RC.p)return;const h=judge(r,false,all);if(h===null)return;if(h)return void hop(h,RC.lt);resetUtt(RC.lt);progress()}
+function settle(all){if(!RC||!RC.run||!RC.ltx)return;const r=dry2(RC.ltx.slice(RC.tb),true);if(!r.ev||r.p<RC.p)return;const h=judge(r,false,all);if(h===null)return;if(h)return void hop(h,RC.lt);resetUtt(RC.lt);progress()}
 /* ===== التعرف التلقائي على موضع التلاوة =====
    القارئ يبدأ من أي مكان. نقارن أول ما يُسمع بكل كلمات القرآن (بالتطبيع نفسه الذي يستعمله محرك المتابعة)،
    ولا نقرر إلا إذا تميّز موضع واحد بوضوح. الآيات المتكررة نعرضها على القارئ ليختار، ولا نخمّن. */
@@ -1681,7 +1690,7 @@ function say(kind,x,full){const e=$('#rmsg');if(!e||!RC)return;const q=(t,c)=>`<
  if(!kind){e.innerHTML=`<span class="mute" id="rstate">${stText()}</span><span class="part" id="rpart"></span>`;e.dataset.ph=RC.run?RC.ph||'listen':'off';return}
  const alt=x&&x.alt?`<div class="gld">${tr('يبدو أنك انتقلت إلى ','You seem to have moved to ')}${esc(sName(x.alt.s))} • ${tr('آية','Ayah')} ${num(x.alt.a)}. ${tr('ارجع إلى موضعك هنا، أو','Come back to your place here, or')} <button class="btn sm" id="rHop">${tr('انتقل إلى هناك','Go there')}</button></div>`:'';
  if(kind==='extra'){e.innerHTML=`<b class="red">${tr('كلمة زائدة','Extra word')} • ${tr('آية','Ayah')} ${num(x.a)}</b><div>${tr('سمعت:','Heard:')} <span class="red">${esc(x.xg)}</span> <span class="mute">${tr('قبل','before')}</span> ${q(x.d,'grn')}</div><small>${tr('أكمل القراءة.','Keep reciting.')}</small>`;return}
- if(kind==='pass'){e.innerHTML=`<b class="red">${x.kind==='missed'?tr('حذفت كلمة','You dropped a word'):x.kind==='order'?tr('قدّمت وأخّرت','Words swapped'):tr('كلمة خاطئة','Wrong word')} • ${tr('آية','Ayah')} ${num(x.a)}</b><div>${tr('الصحيح:','Correct:')} ${q(x.d,'grn')}${x.got?` <span class="mute">${tr('سمعت:','Heard:')}</span> <span class="red">${esc(x.got)}</span>`:''}</div>`;return}
+ if(kind==='pass'){e.innerHTML=`<b class="red">${x.kind==='missed'?tr('حذفت كلمة','You dropped a word'):x.kind==='order'?tr('قدّمت وأخّرت','Words swapped'):tr('كلمة خاطئة','Wrong word')} • ${tr('آية','Ayah')} ${num(x.a)}</b><div>${tr('الصحيح:','Correct:')} ${q(x.kind==='order'&&RC.words[RC.words.indexOf(x)+1]?x.d+' '+RC.words[RC.words.indexOf(x)+1].d:x.d,'grn')}${x.got?` <span class="mute">${tr('سمعت:','Heard:')}</span> <span class="red">${esc(x.got)}</span>`:''}</div>`;return}
  const act=`<div class="ract"><button class="btn sm" id="rSkip">${kind==='skip'?tr('تخطَّ الآية','Skip ayah'):tr('تخطَّ','Skip')}</button>${kind==='rev'?`<button class="btn sm" id="rShow">${tr('أظهر الكلمة','Show word')}</button>`:''}${kind==='bad'?`<button class="btn sm" id="rDel">${tr('احذف الخطأ','Remove mistake')}</button>`:''}</div>`;
  e.innerHTML=(kind==='skip'?`<b class="red">${tr('تجاوزت الآية ','You skipped ayah ')}${full.map(a=>num(a)).join('، ')}</b><div>${tr('تبدأ بـ','It starts with')} ${q(RC.words.slice(RC.p,RC.p+3).filter(y=>y.a===x.a).map(y=>y.d).join(' '),'grn')}</div><small>${tr('اقرأها للمتابعة.','Recite it to continue.')}</small>`
   :kind==='bad'?`<b class="red">${x.kind==='missed'?tr('حذفت كلمة','You dropped a word'):x.kind==='order'?tr('قدّمت وأخّرت','Words swapped'):tr('كلمة خاطئة','Wrong word')} &bull; ${tr('آية','Ayah')} ${num(x.a)}</b><div>${tr('الصحيح:','Correct:')} ${q(x.kind==='order'&&RC.words[RC.p+1]?x.d+' '+RC.words[RC.p+1].d:x.d,'grn')}${x.got?` <span class="mute">${tr('سمعت:','Heard:')}</span> <span class="red">${esc(x.got)}</span>`:''}</div>${alt}<small>${tr('أعد قراءتها للمتابعة.','Recite it again to continue.')}</small>`
