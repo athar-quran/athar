@@ -106,7 +106,17 @@ jobs:
           mkdir -p android/app/src/main/res/mipmap-xxxhdpi android/app/src/main/res/drawable-nodpi
           cp icon-192.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cp icon-maskable-512.png android/app/src/main/res/drawable-nodpi/ic_fg.png
-          cp icon-512.png android/app/src/main/res/drawable-nodpi/splash.png
+          cp icon-512.png android/app/src/main/res/drawable-nodpi/splash.png      # The standalone app (development flavor) carries the whole app inside the APK: built here from web/ like the site
+      - name: App files inside the APK
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force mobile | Out-Null
+          Copy-Item quran.json, tafsir.json, hafs.json, adhkar.json web/
+          Copy-Item sw.js, manifest.json mobile/
+          $www = 'android/app/src/development/assets/www'
+          ./tools/build_mobile.ps1 -CacheVersion 52 -Out $www
+          Copy-Item icon-*.png, manifest.json $www
+          Get-ChildItem $www | ForEach-Object { "$($_.Name) $($_.Length)" }
       - name: Lint and test APK
         working-directory: android
         run: gradle --no-daemon --no-build-cache --rerun-tasks clean lintProductionRelease assembleDevelopmentDebug
@@ -149,7 +159,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - id: emu
-        name: Install and run the APK on a clean Android 14 emulator
+        name: Install and test the standalone app on a clean Android 14 emulator
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -159,13 +169,14 @@ jobs:
           force-avd-creation: true
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
-          script: bash android/emulator-check.sh
+          script: bash android/app-check.sh
       - name: Android verdict (ENVIRONMENT or APP)
         if: ${{ !cancelled() }}
         run: |
-          if [ "${{ steps.emu.outcome }}" = success ]; then echo "::notice title=verdict android::APK built from scratch, installed on a clean emulator, the Mushaf appeared, pages worked, no crash"; exit 0; fi
+          if [ "${{ steps.emu.outcome }}" = success ]; then echo "::notice title=verdict android::standalone APK built from scratch, installed on a clean emulator, opened from its icon with no browser, Mushaf, pages, offline, restart, back button and screen sizes passed (see the run summary)"; exit 0; fi
           if [ ! -f android-check/stage.txt ]; then echo "::error title=ENVIRONMENT - android emulator::the emulator did not start, so the APK was not tested (this says nothing about the app)"; else echo "::error title=APP - android::stopped at stage: $(cat android-check/stage.txt)"; fi
           exit 1
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: android-check, path: android-check, if-no-files-found: ignore, retention-days: 14 }
+
