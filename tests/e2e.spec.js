@@ -53,6 +53,14 @@ test('recitation: stop button, red recording pill and listening states',async({p
  const t=await pill.locator('b').textContent();await page.waitForTimeout(1500);await expect(pill.locator('b')).toHaveText(t);
  await mic.click();if(await page.locator('#vOk').isVisible())await page.locator('#vOk').click();await expect(mic).toHaveAttribute('aria-pressed','true');
  await sayF(page,'وهو على كل شيء قدير');await expect(page.locator('.rcq .w.ok')).toHaveCount(9);expect(e).toEqual([])});
+test('recitation: live ayah number in the header and turning pages while reciting',async({page})=>{const e=watch(page);await fakeMic(page);await startRec(page,'r67-1-30');
+ const ay=page.locator('#mAy');await expect(ay).toHaveCount(0);
+ /* نص الآيات من quran.json نفسه بلا تشكيل، كما يرجعه محرك الصوت */
+ const txt=await page.evaluate(async()=>{const Q=await fetch('quran.json').then(r=>r.json());const p=t=>t.normalize('NFD').replace(/\u0671/g,'\u0627').replace(/[\u064b-\u0653\u0656-\u065f\u0670\u06d6-\u06ed\u0640]/g,'').normalize('NFC');return Q.surahs[66].a.slice(0,13).map((x,i)=>{const t=p(x[0]);return i?t:t.split(' ').slice(4).join(' ')})});
+ await sayF(page,txt[0]);await expect(ay).toHaveText('آية ٢');await expect(page).toHaveURL(/#p562$/);
+ for(let i=1;i<12;i++)await sayF(page,txt[i]);await expect(ay).toHaveText('آية ١٣');await expect(page).toHaveURL(/#p563$/);
+ await sayF(page,txt[12]);await expect(ay).toHaveText('آية ١٤');await expect(page.locator('.rcq .w.bad')).toHaveCount(0);
+ await page.locator('#rEnd').click();await expect(ay).toHaveCount(0);expect(e).toEqual([])});
 /* ===== المصحف: كل الصفحات، النص، الترتيب، ألوان التجويد ===== */
 const tjReady=p=>expect(p.locator('#view .qa .tw').first()).toBeAttached({timeout:30000});
 test('all 604 Mushaf pages: ayah order, source text and every tajweed colour',async({page})=>{const e=watch(page);await page.goto('/#p1');await ready(page);await tjReady(page);
