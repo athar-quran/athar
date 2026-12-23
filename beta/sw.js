@@ -1,4 +1,4 @@
-const C='athar-beta-v52';
+const C='athar-beta-v54';
 /* مشاريع نفس حساب GitHub تتشارك نفس المخزن: لا نقرأ ولا نحذف إلا مخازن أثر (athar-vN و athar-audio). */
 const CORE=['./','index.html','../quran.json','../tafsir.json','../hafs.json','../adhkar.json','tajweed.json','manifest.json','../icon-192.png','../icon-180.png','../icon-512.png'];
 const FONTS=['https://fonts.googleapis.com','https://fonts.gstatic.com'];
