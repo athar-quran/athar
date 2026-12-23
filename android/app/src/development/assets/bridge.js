@@ -66,6 +66,13 @@
   HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute('download') && save(this)) return; return click.call(this); };
   document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[download]'); if (a && save(a)) e.preventDefault(); }, true);
 
+  /* ---------- adhan at prayer times, also with the app closed (Adhan.java) ---------- */
+  window.__atharApp.adhan = {
+    set: o => N.adhanSet(JSON.stringify(o)), status: () => { try { return JSON.parse(N.adhanStatus()); } catch (e) { return {}; } },
+    test: v => N.adhanTest(String(v)), testIn: s => N.adhanTestIn(s | 0), stop: () => N.adhanStop(), pick: () => N.adhanPick(), open: w => N.adhanOpen(String(w))
+  };
+  window.__atharAdhan = what => dispatchEvent(new CustomEvent('athar-adhan', { detail: what || '' }));
+
   /* ---------- notifications (prayer reminders) ---------- */
   const wait = {};
   let nq = 0;
