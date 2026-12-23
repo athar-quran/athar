@@ -25,4 +25,8 @@ grep -q Success android-check/install.txt || fail "the APK did not install"
 for p in RECORD_AUDIO ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant "$PKG" android.permission.$p || true; done
 
 stage "run the checks"
-PKG="$PKG" node android/app-check.mjs
+RC=0
+PKG="$PKG" node android/app-check.mjs || RC=1
+# The adhan checks run even when a check above failed, so one problem does not hide another
+PKG="$PKG" node android/adhan-check.mjs || RC=1
+exit $RC
