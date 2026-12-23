@@ -10,13 +10,19 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -79,7 +85,7 @@ public class MainActivity extends Activity {
     static final String ORIGIN = "https://" + HOST;
     static final String START = ORIGIN + "/assets/www/index.html";
     static final int BG = 0xFF0E0F10;
-    static final int REQ_MIC = 11, REQ_LOC = 12, REQ_NOTIF = 13, REQ_FILE = 14;
+    static final int REQ_MIC = 11, REQ_LOC = 12, REQ_NOTIF = 13, REQ_FILE = 14, REQ_ADHAN = 15;
     static final String CHANNEL = "athar-prayers";
 
     final Handler main = new Handler(Looper.getMainLooper());
@@ -261,6 +267,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+        adhanChanged(); // back from Android's settings: a permission may have changed
     }
 
     @Override
@@ -279,6 +286,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
+        if (req == REQ_ADHAN && result == RESULT_OK && data != null && data.getData() != null) adhanCopy(data.getData());
         if (req == REQ_FILE && fileCb != null) {
             fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
             fileCb = null;
@@ -560,8 +568,106 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String notifPerm() { return notifState(); }
         @JavascriptInterface public void notifRequest(int id) { main.post(() -> MainActivity.this.notifRequest(id)); }
         @JavascriptInterface public void notify(String title, String body, String tag) { main.post(() -> notifyNow(title, body, tag)); }
+        // Adhan at prayer times (Adhan.java, AdhanService.java)
+        @JavascriptInterface public void adhanSet(String json) { Adhan.save(MainActivity.this, json); }
+        @JavascriptInterface public String adhanStatus() { return MainActivity.this.adhanStatus(); }
+        @JavascriptInterface public void adhanTest(String voice) { main.post(() -> Adhan.play(MainActivity.this, -1, voice, "preview", 0)); }
+        @JavascriptInterface public void adhanTestIn(int seconds) { Adhan.testIn(MainActivity.this, seconds); }
+        @JavascriptInterface public void adhanStop() { main.post(() -> stopService(new Intent(MainActivity.this, AdhanService.class))); }
+        @JavascriptInterface public void adhanPick() { main.post(MainActivity.this::adhanPick); }
+        @JavascriptInterface public void adhanOpen(String what) { main.post(() -> MainActivity.this.adhanOpen(what)); }
         @JavascriptInterface public String version() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
+        }
+    }
+
+    // ---------- Adhan settings ----------
+    String adhanStatus() {
+        try {
+            SharedPreferences p = Adhan.prefs(this);
+            PowerManager pm = getSystemService(PowerManager.class);
+            AudioManager am = getSystemService(AudioManager.class);
+            JSONObject o = new JSONObject();
+            o.put("exact", Adhan.exact(this));
+            o.put("notif", notifState());
+            o.put("battery", pm != null && pm.isIgnoringBatteryOptimizations(getPackageName()));
+            o.put("vol", am == null ? -1 : Math.round(100f * am.getStreamVolume(AudioManager.STREAM_ALARM) / Math.max(1, am.getStreamMaxVolume(AudioManager.STREAM_ALARM))));
+            o.put("playing", AdhanService.playing);
+            o.put("own", Adhan.ownFile(this).length() > 0 ? p.getString("ownName", "") : JSONObject.NULL);
+            JSONArray have = new JSONArray();
+            for (String v : ADHAN_VOICES) if (AdhanService.raw(this, v) != 0) have.put(v);
+            o.put("voices", have);
+            long[] n = Adhan.next(this);
+            if (n != null) o.put("next", new JSONArray().put(n[0]).put(n[1]).put(n[2]));
+            JSONArray t = Adhan.cfg(this).optJSONArray("t");
+            o.put("until", t == null || t.length() == 0 ? 0 : t.getJSONArray(t.length() - 1).getLong(0));
+            o.put("log", new JSONArray(p.getString("log", "[]")));
+            return o.toString();
+        } catch (Exception e) {
+            Log.w(TAG, "adhan status", e);
+            return "{}";
+        }
+    }
+
+    // A recording is used only when its licensed file is packed as res/raw/adhan_<id>; none is assumed to exist
+    static final String[] ADHAN_VOICES = {"mulla", "qatami", "afasy", "sudais", "muaiqly", "abbad", "abdulbasit", "rifat", "nuaina", "daoub"};
+
+    void adhanChanged() { js("window.__atharAdhan&&__atharAdhan()"); }
+
+    void adhanPick() {
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), REQ_ADHAN);
+        } catch (Exception e) {
+            toast("ما في تطبيق لاختيار الملفات");
+        }
+    }
+
+    /** Keeps a copy inside the app, so it plays with no internet and even if the original is deleted */
+    void adhanCopy(Uri u) {
+        new Thread(() -> {
+            File tmp = new File(Adhan.safe(this).getFilesDir(), "adhan-own.tmp");
+            boolean ok = false;
+            long total = 0;
+            try (InputStream in = getContentResolver().openInputStream(u); OutputStream os = new FileOutputStream(tmp)) {
+                byte[] buf = new byte[65536];
+                int n;
+                while (in != null && (n = in.read(buf)) > 0 && total <= 25_000_000L) { os.write(buf, 0, n); total += n; }
+                ok = total > 0 && total <= 25_000_000L;
+            } catch (Exception e) {
+                Log.w(TAG, "adhan file", e);
+            }
+            if (ok) {
+                MediaPlayer m = new MediaPlayer();
+                try { m.setDataSource(tmp.getPath()); m.prepare(); } catch (Exception e) { ok = false; }
+                m.release();
+            }
+            if (ok) ok = tmp.renameTo(Adhan.ownFile(this));
+            if (ok) {
+                String name = "";
+                try (Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                    if (c != null && c.moveToFirst()) name = c.getString(0);
+                } catch (Exception ignored) { }
+                Adhan.prefs(this).edit().putString("ownName", name == null ? "" : name).apply();
+            } else {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                toast("ما قدرنا نقرأ الملف. اختار ملف صوت أصغر من ٢٥ ميغا.");
+            }
+            final boolean done = ok;
+            js("window.__atharAdhan&&__atharAdhan(" + (done ? "'own'" : "") + ")");
+        }).start();
+    }
+
+    void adhanOpen(String what) {
+        Uri me = Uri.parse("package:" + getPackageName());
+        Intent i;
+        if ("exact".equals(what) && Build.VERSION.SDK_INT >= 31) i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, me);
+        else if ("battery".equals(what)) i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+        else if ("sound".equals(what)) i = new Intent(Settings.ACTION_SOUND_SETTINGS);
+        else if ("notif".equals(what) && Build.VERSION.SDK_INT >= 26) i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+        else i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me);
+        try { startActivity(i); } catch (Exception e) {
+            try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me)); } catch (Exception x) { toast("افتح إعدادات الجوال"); }
         }
     }
 
