@@ -84,7 +84,7 @@ if ($Firebase) {
 # -Beta: a test build hosted under <site>/beta/. It shares the origin with production, so every storage key,
 # cache name and the app identity must differ, or the two versions would overwrite each other's data.
 if ($Beta) {
-  foreach ($k in "'athar.state", "'athar.intro", "'athar.actp", "'athar-audio'") {
+  foreach ($k in "'athar.state", "'athar.intro", "'athar.actp", "'athar.adhan", "'athar-audio'") {
     if (-not $s.Contains($k)) { throw "storage key not found: $k" }
     $s = $s.Replace($k, $k.Replace("'athar", "'athar-beta"))
   }
