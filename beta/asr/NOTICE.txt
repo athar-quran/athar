@@ -1,0 +1,16 @@
+Third-party parts used by the ATHAR on-device recitation engine
+(kept unmodified unless noted)
+
+model.0.bin, model.1.bin
+  quran-asr-small, int8 ONNX export, by Abdeladim Fadheli. MIT License, see LICENSE-quran-asr-small.txt.
+  Change: the single file is cut in two parts; the bytes are otherwise the same.
+
+tajweed.bin
+  tajweed-v2, int8 ONNX, by HisnLabs. Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+  Change: renamed only. The remarks it leads to are AI output, may be wrong, and do not replace a teacher.
+
+ort.wasm.min.js, ort-wasm-simd-threaded.mjs, ort-wasm-simd-threaded.wasm
+  onnxruntime-web 1.31.1, Copyright (c) Microsoft Corporation. MIT License: https://github.com/microsoft/onnxruntime/blob/main/LICENSE
+
+Full licence texts: LICENSE-quran-asr-small.txt, LICENSE-APACHE-2.0.txt, LICENSE-onnxruntime.txt.
+The test site serves the large files gzipped and cut in parts (name.gz.0, name.gz.1, ...); its service worker unpacks them again, unchanged.
