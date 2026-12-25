@@ -84,12 +84,12 @@ if ($Firebase) {
 # -Beta: a test build hosted under <site>/beta/. It shares the origin with production, so every storage key,
 # cache name and the app identity must differ, or the two versions would overwrite each other's data.
 if ($Beta) {
-  foreach ($k in "'athar.state", "'athar.intro", "'athar.actp", "'athar.adhan", "'athar-audio'") {
+  foreach ($k in "'athar.state", "'athar.intro", "'athar.actp", "'athar.adhan", "'athar-audio'", "'athar-tafsir'", "'athar.engine'", "'athar-engine'", "'athar.hello'", "'athar.rec'", "'athar-rec'") {
     if (-not $s.Contains($k)) { throw "storage key not found: $k" }
     $s = $s.Replace($k, $k.Replace("'athar", "'athar-beta"))
   }
   # Data files and icons are byte-identical to production, so the test build reads them from the parent folder.
-  foreach ($f in 'quran.json', 'tafsir.json', 'hafs.json', 'adhkar.json') {
+  foreach ($f in 'quran.json', 'tafsir.json', 'hafs.json') {
     if (([regex]::Matches($s, [regex]::Escape("fetch('$f')"))).Count -lt 1) { throw "fetch not found: $f" }
     $s = $s.Replace("fetch('$f')", "fetch('../$f')")
   }
@@ -112,12 +112,12 @@ if ($m.Count -ne 1 -or ([regex]::Matches($s, '<script')).Count -ne 1) { throw 'E
 if ($s.Contains("`r")) { throw 'index.html must use LF line endings (the CSP hash depends on it)' }
 $sha = [Security.Cryptography.SHA256]::Create()
 $hash = [Convert]::ToBase64String($sha.ComputeHash($utf8.GetBytes($m[0].Groups[1].Value)))
-$csp = "default-src 'none'; script-src 'sha256-$hash'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data:; media-src blob: https://cdn.islamic.network; connect-src 'self' https://cdn.islamic.network; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
+$csp = "default-src 'none'; script-src 'sha256-$hash' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data:; media-src blob: https://cdn.islamic.network; connect-src 'self' https://cdn.islamic.network; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
 if ($fb) {
   $sc = "'self' https://apis.google.com"; $cn = ' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com'; $fr = "https://$($fb.authDomain)"
   if ($fb.appCheckKey) { $sc += ' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/'; $cn += ' https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/'; $fr += ' https://www.google.com/recaptcha/' }
   if ($fb.emulator) { $cn += ' http://127.0.0.1:9099 http://127.0.0.1:8080'; $fr += ' http://127.0.0.1:9099' }
-  $csp = $csp.Replace("script-src 'sha256-$hash'", "script-src 'sha256-$hash' $sc").Replace("connect-src 'self'", "connect-src 'self'$cn").Replace("img-src 'self' data:", "img-src 'self' data: https://lh3.googleusercontent.com") + "; frame-src $fr"
+  $csp = $csp.Replace("script-src 'sha256-$hash' 'self'", "script-src 'sha256-$hash' $sc").Replace("connect-src 'self'", "connect-src 'self'$cn").Replace("img-src 'self' data:", "img-src 'self' data: https://lh3.googleusercontent.com") + "; frame-src $fr"
 }
 $cs = '<meta charset="utf-8">'
 if (([regex]::Matches($s, [regex]::Escape($cs))).Count -ne 1) { throw 'charset meta not found' }
@@ -126,22 +126,70 @@ $s = $s.Replace($cs, "$cs`n<meta http-equiv=`"Content-Security-Policy`" content=
 New-Item -ItemType Directory -Force $Out | Out-Null
 [IO.File]::WriteAllText((Join-Path $Out 'index.html'), $s, $utf8)
 if (-not $Beta) { foreach ($f in 'quran.json', 'tafsir.json', 'hafs.json', 'adhkar.json') { Copy-Item (Join-Path $Root "web/$f") (Join-Path $Out $f) -Force } }
+# Adhkar changed after v20 (virtue and source lines), so the test build carries its own copy.
+if ($Beta) { Copy-Item (Join-Path $Root 'web/adhkar.json') (Join-Path $Out 'adhkar.json') -Force }
 # Tajweed colours (tools/convert_tajweed.ps1). New since v20, so the test build keeps its own copy instead of reading the parent folder.
 Copy-Item (Join-Path $Root 'web/tajweed.json') (Join-Path $Out 'tajweed.json') -Force
+# 15-line page layout (tools/convert_lines.ps1)
+Copy-Item (Join-Path $Root 'web/lines.json') (Join-Path $Out 'lines.json') -Force
+# Tafsir books (tools/convert_tafsir.ps1). The page keeps opened parts in its own cache; the service worker only pre-caches Al-Muyassar.
+New-Item -ItemType Directory -Force (Join-Path $Out 'tafsir') | Out-Null
+Copy-Item (Join-Path $Root 'web/tafsir/*.json') (Join-Path $Out 'tafsir') -Force
+# On-device recitation engine (web/asr). Not pre-cached: the reader downloads it from settings into the 'athar-engine' cache.
+New-Item -ItemType Directory -Force (Join-Path $Out 'asr') | Out-Null
+Copy-Item (Join-Path $Root 'web/asr/*') (Join-Path $Out 'asr') -Force
 New-Item -ItemType Directory -Force (Join-Path $Out 'splash') | Out-Null
 Copy-Item (Join-Path $Root 'web/splash/*.jpg') (Join-Path $Out 'splash') -Force
+
+# ATHAR's own artwork (web/art): home cards, goal and stat icons, prayer skies. Pre-cached, so it also shows offline.
+New-Item -ItemType Directory -Force (Join-Path $Out 'art') | Out-Null
+Copy-Item (Join-Path $Root 'web/art/*.*') (Join-Path $Out 'art') -Force
 
 $swSrc = Join-Path $Root 'mobile/sw.js'
 $sw = if (Test-Path $swSrc) { [IO.File]::ReadAllText($swSrc, $utf8) } else { '' }
 $sw = [regex]::Replace($sw, "const C='athar-v\d+'", "const C='athar-v$CacheVersion'")
 if (-not $sw.Contains("'tajweed.json'")) { if (-not $sw.Contains("'adhkar.json',")) { throw 'sw.js CORE list not found' }; $sw = $sw.Replace("'adhkar.json',", "'adhkar.json','tajweed.json',") }
+if (-not $sw.Contains("'lines.json'")) { $sw = $sw.Replace("'tajweed.json',", "'tajweed.json','lines.json',") }
+if (-not $sw.Contains("'art/")) { $sw = $sw.Replace("'lines.json',", "'lines.json'," + ((Get-ChildItem (Join-Path $Root 'web/art/*.*') | Sort-Object Name | ForEach-Object { "'art/$($_.Name)'," }) -join '')) }
+if (-not $sw.Contains('tafsir/muyassar')) {
+  $k = ' if(!own&&!font)return;'
+  if (-not $sw.Contains($k)) { throw 'sw.js anchor not found' }
+  $sw = $sw.Replace("'tajweed.json',", "'tajweed.json','tafsir/muyassar.json','tafsir/muyassar-0.json','tafsir/muyassar-1.json',").Replace($k, $k + "
+ if(own&&q.url.includes('/tafsir/')){e.respondWith(hit(q).then(h=>h||fetch(q)));return}")
+}
+if (-not $sw.Contains('/asr/')) {
+  $k = ' if(!own&&!font)return;'
+  $sw = $sw.Replace($k, $k + "
+ if(own&&q.url.includes('/asr/')){e.respondWith((q.cache==='reload'?Promise.resolve():caches.match(q)).then(h=>h||fetch(q)));return}")
+}
 if ($Beta) {
   $sw = $sw.Replace("const C='athar-v", "const C='athar-beta-v").Replace('/^athar-v\d+$/', '/^athar-beta-v\d+$/')
-  foreach ($f in 'quran.json', 'tafsir.json', 'hafs.json', 'adhkar.json', 'icon-192.png', 'icon-180.png', 'icon-512.png') { $sw = $sw.Replace("'$f'", "'../$f'") }
+  foreach ($f in 'quran.json', 'tafsir.json', 'hafs.json', 'icon-192.png', 'icon-180.png', 'icon-512.png') { $sw = $sw.Replace("'$f'", "'../$f'") }
   $own = 'const own=q.url.startsWith(base),'
   if (-not $sw.Contains($own)) { throw 'sw.js own check not found' }
   $sw = $sw.Replace($own, 'const own=q.url.startsWith(base)||CORE.some(f=>f.startsWith("../")&&new URL(f,base).href===q.url),')
   if (-not ($sw.Contains("const C='athar-beta-v") -and $sw.Contains('/^athar-beta-v\d+$/'))) { throw 'beta sw.js not isolated' }
+  # Upload limits: big engine files are gzipped and cut in 3 MB parts, the two longest tafsir books are gzipped.
+  # The test service worker joins and unpacks them again, byte for byte.
+  function Get-Gzip([byte[]]$b) { $m = New-Object IO.MemoryStream; $g = New-Object IO.Compression.GZipStream($m, [IO.Compression.CompressionLevel]::Optimal, $true); $g.Write($b, 0, $b.Length); $g.Dispose(); , $m.ToArray() }
+  Get-ChildItem (Join-Path $Out 'asr') -File | Where-Object { $_.Name -match '\.\d+$' } | Remove-Item
+  $parts = @()
+  foreach ($f in Get-ChildItem (Join-Path $Out 'asr') -File | Where-Object { $_.Length -gt 8MB }) {
+    $b = Get-Gzip ([IO.File]::ReadAllBytes($f.FullName)); $k = 0
+    for ($at = 0; $at -lt $b.Length; $at += 3MB) {
+      $len = [Math]::Min(3MB, $b.Length - $at); $piece = New-Object byte[] $len; [Array]::Copy($b, $at, $piece, 0, $len)
+      [IO.File]::WriteAllBytes("$($f.FullName).gz.$k", $piece); $k++
+    }
+    Remove-Item $f.FullName; $parts += "'$($f.Name)':$k"
+  }
+  foreach ($f in Get-ChildItem (Join-Path $Out 'tafsir') -File | Where-Object { $_.Name -match '^(ibnkathir|tabari)-\d+\.json$' }) {
+    [IO.File]::WriteAllBytes("$($f.FullName).gz", (Get-Gzip ([IO.File]::ReadAllBytes($f.FullName)))); Remove-Item $f.FullName
+  }
+  foreach ($dir in 'asr', 'tafsir') {
+    $j = 'h||fetch(q)));return}'; $at = $sw.IndexOf($j, $sw.IndexOf("'/$dir/'")); if ($at -lt 0) { throw "sw.js $dir rule not found" }
+    $sw = $sw.Substring(0, $at) + 'h||join(q)));return}' + $sw.Substring($at + $j.Length)
+  }
+  $sw = $sw.Replace("self.addEventListener('install'", "const PARTS={" + ($parts -join ',') + "};`n" + 'const join=q=>{const n=new URL(q.url).pathname.split("/").pop(),k=PARTS[n],tf=/^(ibnkathir|tabari)-\d+\.json$/.test(n);if(!k&&!tf)return fetch(q);const u=k?[...Array(k).keys()].map(i=>"asr/"+n+".gz."+i):["tafsir/"+n+".gz"];let i=0,rd=null;const s=new ReadableStream({async pull(c){for(;;){if(!rd){if(i===u.length)return c.close();const r=await fetch(new URL(u[i++],base));if(!r.ok)throw new Error("net");rd=r.body.getReader()}const{done,value}=await rd.read();if(done){rd=null;continue}c.enqueue(value);return}}});return new Response(s.pipeThrough(new DecompressionStream("gzip")),{headers:{"Content-Type":tf?"application/json":n.endsWith(".wasm")?"application/wasm":"application/octet-stream"}})};' + "`nself.addEventListener('install'")
   $mf = [IO.File]::ReadAllText((Join-Path $Root 'mobile/manifest.json'), $utf8) | ConvertFrom-Json
   $mf.name = 'أثر (تجريبي)'; $mf.short_name = 'أثر تجريبي'; $mf.id = '/athar/beta/'
   foreach ($i in $mf.icons) { $i.src = '../' + $i.src }

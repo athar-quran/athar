@@ -1,7 +1,8 @@
-﻿# Tiny static file server for testing web/ or mobile/ locally (no Python or Node needed).
+# Tiny static file server for testing web/ or mobile/ locally (no Python or Node needed).
 # Usage: powershell -ExecutionPolicy Bypass -File tools\serve.ps1 -Dir mobile -Port 8765
 param([string]$Dir = 'mobile', [int]$Port = 8765)
-$root = if ([IO.Path]::IsPathRooted($Dir)) { $Dir } else { Join-Path (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)) $Dir }$types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.json'='application/json; charset=utf-8'; '.png'='image/png'; '.jpg'='image/jpeg'; '.jpeg'='image/jpeg'; '.ttf'='font/ttf'; '.css'='text/css; charset=utf-8'; '.mov'='video/mp4'; '.mp4'='video/mp4'; '.webp'='image/webp'; '.webmanifest'='application/manifest+json'; '.svg'='image/svg+xml' }
+$root = if ([IO.Path]::IsPathRooted($Dir)) { $Dir } else { Join-Path (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)) $Dir }
+$types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.mjs'='text/javascript; charset=utf-8'; '.wasm'='application/wasm'; '.mp3'='audio/mpeg'; '.json'='application/json; charset=utf-8'; '.png'='image/png'; '.jpg'='image/jpeg'; '.jpeg'='image/jpeg'; '.ttf'='font/ttf'; '.css'='text/css; charset=utf-8'; '.mov'='video/mp4'; '.mp4'='video/mp4'; '.webp'='image/webp'; '.webmanifest'='application/manifest+json'; '.svg'='image/svg+xml' }
 $l = New-Object Net.HttpListener
 $l.Prefixes.Add("http://localhost:$Port/")
 $l.Start()

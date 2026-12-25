@@ -1,6 +1,7 @@
 # iPhone launch screens for the installed app ("Add to Home Screen").
 # iOS shows an apple-touch-startup-image only when its size matches the phone exactly, so one image per iPhone size.
-# Each image: the app background (--bg #2b3844, same gradient as the dark theme) with Eyad's green icon in the middle.
+# Each image: black, with the basmala calligraphy Eyad chose (web/basmala.svg, traced from his picture by tools/trace_basmala.ps1)
+# in the middle at 54% of the screen width, the same as the in-app splash (.splash .bsmx).
 # Usage:  powershell -ExecutionPolicy Bypass -File tools\make_splash.ps1
 # Output: web/splash/splash-<w>x<h>.jpg and web/splash/links.txt (the <link> tags build_mobile.ps1 adds).
 param([string]$Root = '')
@@ -9,7 +10,11 @@ Add-Type -AssemblyName System.Drawing
 if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path) }
 $out = Join-Path $Root 'web/splash'
 New-Item -ItemType Directory -Force $out | Out-Null
-$icon = [Drawing.Image]::FromFile((Join-Path $Root 'mobile/icon-512.png'))
+# The basmala outline: only M, Q and Z commands (that is what trace_basmala.ps1 writes).
+$svg = [IO.File]::ReadAllText((Join-Path $Root 'web/basmala.svg'))
+$vb = [regex]::Match($svg, 'viewBox="0 0 ([\d.]+) ([\d.]+)"'); $vbW = [double]$vb.Groups[1].Value; $vbH = [double]$vb.Groups[2].Value
+$cmds = [regex]::Matches([regex]::Match($svg, ' d="([^"]+)"').Groups[1].Value, '([MQZ])([^MQZ]*)')
+$ci = [Globalization.CultureInfo]::InvariantCulture
 # JPEG, quality 88: a gradient PNG is ~450 KB per phone, a JPEG ~60 KB.
 $jpg = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
 $ep = New-Object Drawing.Imaging.EncoderParameters 1
@@ -26,28 +31,28 @@ foreach ($d in $devices) {
   $bmp = New-Object Drawing.Bitmap $w, $h
   $g = [Drawing.Graphics]::FromImage($bmp)
   $g.SmoothingMode = 'AntiAlias'; $g.InterpolationMode = 'HighQualityBicubic'
-  $rect = New-Object Drawing.Rectangle 0, 0, $w, $h
-  $br = New-Object Drawing.Drawing2D.LinearGradientBrush $rect, ([Drawing.ColorTranslator]::FromHtml('#3b4957')), ([Drawing.ColorTranslator]::FromHtml('#1c2834')), 80.0
-  $blend = New-Object Drawing.Drawing2D.ColorBlend 3
-  $blend.Colors = @([Drawing.ColorTranslator]::FromHtml('#3b4957'), [Drawing.ColorTranslator]::FromHtml('#2b3844'), [Drawing.ColorTranslator]::FromHtml('#1c2834'))
-  $blend.Positions = @(0.0, 0.45, 1.0)
-  $br.InterpolationColors = $blend
-  $g.FillRectangle($br, $rect)
-  # Icon: 36% of the screen width, rounded like an iOS icon, centred.
-  $s = [int]($w * 0.36); $x = [int](($w - $s) / 2); $y = [int](($h - $s) / 2)
-  $r = [int]($s * 0.225)
-  $path = New-Object Drawing.Drawing2D.GraphicsPath
-  $path.AddArc($x, $y, 2 * $r, 2 * $r, 180, 90); $path.AddArc($x + $s - 2 * $r, $y, 2 * $r, 2 * $r, 270, 90)
-  $path.AddArc($x + $s - 2 * $r, $y + $s - 2 * $r, 2 * $r, 2 * $r, 0, 90); $path.AddArc($x, $y + $s - 2 * $r, 2 * $r, 2 * $r, 90, 90)
-  $path.CloseFigure()
-  $g.SetClip($path)
-  $g.DrawImage($icon, $x, $y, $s, $s)
+  $g.Clear([Drawing.Color]::Black)
+  $s = $w * 0.54 / $vbW; $ox = ($w - $vbW * $s) / 2; $oy = ($h - $vbH * $s) / 2
+  $path = New-Object Drawing.Drawing2D.GraphicsPath ([Drawing.Drawing2D.FillMode]::Alternate)
+  $cx = 0.0; $cy = 0.0
+  foreach ($c in $cmds) {
+    $n = @($c.Groups[2].Value.Trim() -split '\s+' | Where-Object { $_ } | ForEach-Object { [double]::Parse($_, $ci) * $s })
+    switch ($c.Groups[1].Value) {
+      'M' { $path.StartFigure(); $cx = $n[0] + $ox; $cy = $n[1] + $oy }
+      'Q' { $qx = $n[0] + $ox; $qy = $n[1] + $oy; $ex = $n[2] + $ox; $ey = $n[3] + $oy
+            # A quadratic curve as the equivalent cubic one.
+            $path.AddBezier([single]$cx, [single]$cy, [single]($cx + 2 / 3 * ($qx - $cx)), [single]($cy + 2 / 3 * ($qy - $cy)), [single]($ex + 2 / 3 * ($qx - $ex)), [single]($ey + 2 / 3 * ($qy - $ey)), [single]$ex, [single]$ey)
+            $cx = $ex; $cy = $ey }
+      'Z' { $path.CloseFigure() }
+    }
+  }
+  $br = New-Object Drawing.SolidBrush ([Drawing.ColorTranslator]::FromHtml('#f2f2f2'))
+  $g.FillPath($br, $path)
   $g.Dispose(); $br.Dispose(); $path.Dispose()
   $name = "splash-${w}x${h}.jpg"
   $bmp.Save((Join-Path $out $name), $jpg, $ep)
   $bmp.Dispose()
   $links.Add("<link rel=`"apple-touch-startup-image`" media=`"(device-width: $($d[0])px) and (device-height: $($d[1])px) and (-webkit-device-pixel-ratio: $($d[2])) and (orientation: portrait)`" href=`"splash/$name`">")
 }
-$icon.Dispose()
 [IO.File]::WriteAllText((Join-Path $out 'links.txt'), ($links -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
 "made $($devices.Count) launch screens -> $out"
