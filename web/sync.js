@@ -28,7 +28,7 @@ function toRecords(S){const R=new Map(),put=(c,id,d)=>R.set(c+'/'+id,d);
  const{d,loc,ct,...wr}=S.wr;put('settings','app',S.prefs);put('settings','reading',{last:S.last,recent:S.recent});put('settings','plan',S.plan);put('settings','worship',wr);put('settings','groups',{ids:S.groups});if(S.audio)put('settings','audio',S.audio);
  return R}
 /* سجلات ← حالة خام. تمر بعدها على merge() في التطبيق لفحص كل حقل */
-function fromRecords(R,S){const o={v:1,updatedAt:S.updatedAt,prefs:S.prefs,last:S.last,recent:S.recent,plan:S.plan,groups:S.groups,audio:S.audio,dls:S.dls,marks:[],sessions:[],goals:[],mem:{},review:{},prog:{r:{},l:{}},errs:{},bdg:null,memLog:[],wr:{...S.wr,d:{}}};if(!o.audio)delete o.audio;if(!o.dls)delete o.dls;
+function fromRecords(R,S){const o={v:1,updatedAt:S.updatedAt,prefs:S.prefs,last:S.last,recent:S.recent,plan:S.plan,groups:S.groups,audio:S.audio,dls:S.dls,sh:S.sh,test:S.test,marks:[],sessions:[],goals:[],mem:{},review:{},prog:{r:{},l:{}},errs:{},bdg:null,memLog:[],wr:{...S.wr,d:{}}};if(!o.audio)delete o.audio;if(!o.dls)delete o.dls;
  for(const[p,d]of R){const i=p.indexOf('/'),c=p.slice(0,i),id=p.slice(i+1);if(!isObj(d))continue;
   if(c==='sessions')o.sessions.push(d);else if(c==='goals')o.goals.push(d);else if(c==='bookmarks')o.marks.push(d.s+':'+d.a);else if(c==='progress'){for(const w of ['r','l'])if((d[w]||[]).length)o.prog[w][id]=d[w];if((d.mem||[]).length)o.mem[id]=d.mem;if(d.rev)o.review[id]=d.rev}
   else if(c==='mistakes')o.errs[id]=d.m;else if(c==='badges')(o.bdg||(o.bdg={}))[id]=d.t;else if(c==='memlog')o.memLog.push(d);else if(c==='worship')o.wr.d[id]=d;
