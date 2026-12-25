@@ -2,8 +2,8 @@
 
 | النسخة | الرابط | الحالة |
 |---|---|---|
-| v20 | https://eyad0566991978-ops.github.io/athar/ | النسخة الأساسية |
-| v21 | https://eyad0566991978-ops.github.io/athar/beta/ | **تجريبية** |
+| v20 | https://athar-quran.github.io/athar/ | النسخة الأساسية |
+| v21 | https://athar-quran.github.io/athar/beta/ | **تجريبية** |
 
 ## v21 (تجريبية) — ١٧ ديسمبر ٢٠٢٦
 
