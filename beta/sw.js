@@ -1,13 +1,17 @@
-const C='athar-beta-v55';
+const C='athar-beta-v114';
 /* مشاريع نفس حساب GitHub تتشارك نفس المخزن: لا نقرأ ولا نحذف إلا مخازن أثر (athar-vN و athar-audio). */
-const CORE=['./','index.html','../quran.json','../tafsir.json','../hafs.json','../adhkar.json','tajweed.json','manifest.json','../icon-192.png','../icon-180.png','../icon-512.png'];
+const CORE=['./','index.html','../quran.json','../tafsir.json','../hafs.json','adhkar.json','tajweed.json','tafsir/muyassar.json','tafsir/muyassar-0.json','tafsir/muyassar-1.json','lines.json','art/aqsa.jpg','art/b-book.png','art/b-dark.png','art/b-dark-m.png','art/b-gold.png','art/b-gold-m.png','art/b-main.png','art/b-main-m.png','art/b-mic.png','art/b-mosque.png','art/b-wide.png','art/b-wide-m.png','art/f-miss.jpg','art/f-now.jpg','art/f-off.jpg','art/f-ok.jpg','art/g-d1.jpg','art/g-d3.jpg','art/g-d7.jpg','art/g-m1.jpg','art/g-mj.jpg','art/g-ms.jpg','art/g-p10.jpg','art/g-p100.jpg','art/g-s1.jpg','art/g-t1.jpg','art/i-cave.jpg','art/i-clock.jpg','art/i-day.jpg','art/i-flame.jpg','art/i-khatm.jpg','art/i-mark.jpg','art/i-mic.jpg','art/i-moon.jpg','art/i-open.jpg','art/i-pages.jpg','art/i-quran.jpg','art/i-review.jpg','art/i-stack.jpg','art/kaaba.jpg','art/lantern.jpg','art/mic.jpg','art/mosque.jpg','art/mushaf.jpg','art/qibli.jpg','art/quran.jpg','art/sky-a.jpg','art/sky-d.jpg','art/sky-f.jpg','art/sky-m.jpg','art/sky-mask.jpg','art/sky-n.jpg','art/sky-r.jpg','art/target.jpg','manifest.json','../icon-192.png','../icon-180.png','../icon-512.png'];
 const FONTS=['https://fonts.googleapis.com','https://fonts.gstatic.com'];
 const base=new URL('./',self.location).href;
 const hit=k=>caches.open(C).then(c=>c.match(k));
 const put=(k,r)=>{const cp=r.clone();return caches.open(C).then(c=>c.put(k,cp)).catch(()=>{})};
+const PARTS={'model.0.bin':3,'model.1.bin':3,'ort-wasm-simd-threaded.wasm':2,'tajweed.bin':3};
+const join=q=>{const n=new URL(q.url).pathname.split("/").pop(),k=PARTS[n];if(!k)return fetch(q);let i=0,rd=null;return new Response(new ReadableStream({async pull(c){for(;;){if(!rd){if(i===k)return c.close();const r=await fetch(new URL("asr/"+n+"."+i++,base));if(!r.ok)throw new Error("net");rd=r.body.getReader()}const{done,value}=await rd.read();if(done){rd=null;continue}c.enqueue(value);return}}}),{headers:{"Content-Type":n.endsWith(".wasm")?"application/wasm":"application/octet-stream"}})};
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>/^athar-beta-v\d+$/.test(k)&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const q=e.request;if(q.method!=='GET')return;const own=q.url.startsWith(base)||CORE.some(f=>f.startsWith("../")&&new URL(f,base).href===q.url),font=FONTS.includes(new URL(q.url).origin);
  if(!own&&!font)return;
+ if(own&&q.url.includes('/asr/')){e.respondWith((q.cache==='reload'?Promise.resolve():caches.match(q)).then(h=>h||join(q)));return}
+ if(own&&q.url.includes('/tafsir/')){e.respondWith(hit(q).then(h=>h||fetch(q)));return}
  if(q.mode==='navigate'){e.respondWith(fetch(q,{cache:'no-store'}).then(r=>{const p=new URL(q.url).pathname;if(r.ok&&(p===new URL(base).pathname||p.endsWith('/index.html')))e.waitUntil(put('index.html',r));return r}).catch(()=>hit('index.html').then(h=>h||hit('./')).then(h=>h||Response.error())));return}
  e.respondWith(hit(q).then(h=>h||fetch(q).then(r=>{if(r.ok||(font&&r.type==='opaque'))e.waitUntil(put(q,r));return r})))});
