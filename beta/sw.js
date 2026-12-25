@@ -5,13 +5,13 @@ const FONTS=['https://fonts.googleapis.com','https://fonts.gstatic.com'];
 const base=new URL('./',self.location).href;
 const hit=k=>caches.open(C).then(c=>c.match(k));
 const put=(k,r)=>{const cp=r.clone();return caches.open(C).then(c=>c.put(k,cp)).catch(()=>{})};
-const PARTS={'model.0.bin':3,'model.1.bin':3,'ort-wasm-simd-threaded.wasm':2,'tajweed.bin':3};
-const join=q=>{const n=new URL(q.url).pathname.split("/").pop(),k=PARTS[n];if(!k)return fetch(q);let i=0,rd=null;return new Response(new ReadableStream({async pull(c){for(;;){if(!rd){if(i===k)return c.close();const r=await fetch(new URL("asr/"+n+"."+i++,base));if(!r.ok)throw new Error("net");rd=r.body.getReader()}const{done,value}=await rd.read();if(done){rd=null;continue}c.enqueue(value);return}}}),{headers:{"Content-Type":n.endsWith(".wasm")?"application/wasm":"application/octet-stream"}})};
+const PARTS={'model.0.bin':5,'model.1.bin':5,'ort-wasm-simd-threaded.wasm':2,'tajweed.bin':6};
+const join=q=>{const n=new URL(q.url).pathname.split("/").pop(),k=PARTS[n],tf=/^(ibnkathir|tabari)-\d+\.json$/.test(n);if(!k&&!tf)return fetch(q);const u=k?[...Array(k).keys()].map(i=>"asr/"+n+".gz."+i):["tafsir/"+n+".gz"];let i=0,rd=null;const s=new ReadableStream({async pull(c){for(;;){if(!rd){if(i===u.length)return c.close();const r=await fetch(new URL(u[i++],base));if(!r.ok)throw new Error("net");rd=r.body.getReader()}const{done,value}=await rd.read();if(done){rd=null;continue}c.enqueue(value);return}}});return new Response(s.pipeThrough(new DecompressionStream("gzip")),{headers:{"Content-Type":tf?"application/json":n.endsWith(".wasm")?"application/wasm":"application/octet-stream"}})};
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>/^athar-beta-v\d+$/.test(k)&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const q=e.request;if(q.method!=='GET')return;const own=q.url.startsWith(base)||CORE.some(f=>f.startsWith("../")&&new URL(f,base).href===q.url),font=FONTS.includes(new URL(q.url).origin);
  if(!own&&!font)return;
  if(own&&q.url.includes('/asr/')){e.respondWith((q.cache==='reload'?Promise.resolve():caches.match(q)).then(h=>h||join(q)));return}
- if(own&&q.url.includes('/tafsir/')){e.respondWith(hit(q).then(h=>h||fetch(q)));return}
+ if(own&&q.url.includes('/tafsir/')){e.respondWith(hit(q).then(h=>h||join(q)));return}
  if(q.mode==='navigate'){e.respondWith(fetch(q,{cache:'no-store'}).then(r=>{const p=new URL(q.url).pathname;if(r.ok&&(p===new URL(base).pathname||p.endsWith('/index.html')))e.waitUntil(put('index.html',r));return r}).catch(()=>hit('index.html').then(h=>h||hit('./')).then(h=>h||Response.error())));return}
  e.respondWith(hit(q).then(h=>h||fetch(q).then(r=>{if(r.ok||(font&&r.type==='opaque'))e.waitUntil(put(q,r));return r})))});
