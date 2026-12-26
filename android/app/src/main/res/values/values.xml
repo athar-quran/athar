@@ -2,7 +2,7 @@
 <resources>
     <color name="bg">#2b3844</color>
     <color name="bar">#35434f</color>
-    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://eyad0566991978-ops.github.io\"}}]</string>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://athar-quran.github.io\"}}]</string>
     <style name="Theme.Athar" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
     </style>
