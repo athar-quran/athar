@@ -30,6 +30,8 @@ adb shell settings put global animator_duration_scale 1
 stage "run the checks"
 RC=0
 PKG="$PKG" node android/app-check.mjs || RC=1
+# The adhan checks do not need the entry: play it as a still picture
+adb shell settings put global animator_duration_scale 0 || true
 # The adhan checks run even when a check above failed, so one problem does not hide another
 PKG="$PKG" node android/adhan-check.mjs || RC=1
 exit $RC
