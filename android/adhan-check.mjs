@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import { execSync } from 'node:child_process';
 
-const PKG = process.env.PKG, ACT = `${PKG}/io.github.eyad0566991978_ops.athar.MainActivity`;
+const PKG = process.env.PKG, ACT = `${PKG}/io.github.athar_quran.athar.MainActivity`;
 const dir = 'android-check', results = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const adb = (c, t = 60000) => { try { return execSync('adb ' + c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: t }).trim(); } catch (e) { return ((e.stdout || '') + (e.stderr || '')).trim(); } };
@@ -70,7 +70,7 @@ try {
     seen.add(p === 5 ? 1 : p);
     check(`prayer ${p + 1} of 5: sound starts on time with the app closed`, ok && closed, `closed: ${closed}; ${line.replace(/^.*event /, '')}`);
     if (k === 0) { try { execSync(`adb exec-out screencap -p > ${dir}/11-adhan.png`); } catch {} }
-    adb(`shell am stopservice -n ${PKG}/io.github.eyad0566991978_ops.athar.AdhanService`);
+    adb(`shell am stopservice -n ${PKG}/io.github.athar_quran.athar.AdhanService`);
     await open(); st = await status();
   }
   check('all five prayers were reached', seen.size === 5, [...seen].map(x => x + 1).join(','));
@@ -94,7 +94,7 @@ try {
   await closeApp(); setClock(c.next[0] - 12000); await sleep(17000);
   check('works with no internet', logs().some(x => /event adhan.*played/.test(x)), (logs()[0] || '').replace(/^.*event /, ''));
   adb('shell cmd connectivity airplane-mode disable');
-  adb(`shell am stopservice -n ${PKG}/io.github.eyad0566991978_ops.athar.AdhanService`);
+  adb(`shell am stopservice -n ${PKG}/io.github.athar_quran.athar.AdhanService`);
 
   // Restart the phone; the app is not opened after it
   adb('reboot'); await sleep(8000); adb('wait-for-device', 180000);

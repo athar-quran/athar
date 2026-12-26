@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import { execSync } from 'node:child_process';
 
-const PKG = process.env.PKG, ACT = `${PKG}/io.github.eyad0566991978_ops.athar.MainActivity`;
+const PKG = process.env.PKG, ACT = `${PKG}/io.github.athar_quran.athar.MainActivity`;
 const ORIGIN = 'https://appassets.androidplatform.net', START = ORIGIN + '/assets/www/';
 const dir = 'android-check', results = [], errs = [], log = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -59,7 +59,10 @@ const shot = async f => { const r = await call('Page.captureScreenshot', { forma
 const phone = f => { try { execSync(`adb exec-out screencap -p > ${dir}/${f}.png`); } catch {} };
 const MUSHAF = `(()=>[...document.querySelectorAll('#view .qa')].filter(e=>e.getBoundingClientRect().height>0&&e.textContent.trim().length>3).length)()`;
 const FILLED = `(()=>{const v=document.querySelector('#view');return !!v&&v.children.length>0&&v.getBoundingClientRect().height>0})()`;
-const waitMushaf = async () => { let c = 0; for (let i = 0; i < 60 && !c; i++) { await sleep(2000); c = await ev(MUSHAF) || 0; } return c; };
+// Skips the entry with a tap, then opens page 1 of the Mushaf (the app itself starts at sign-in the first time, and at home after that)
+const READY = `document.readyState==='complete'&&!!document.querySelector('#hdr')&&!document.querySelector('#view .load')`;
+const skipEntry = () => ev(`(()=>{const s=document.querySelector('#splash');if(s)s.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));return !s})()`);
+const waitMushaf = async () => { let c = 0; for (let i = 0; i < 60 && !c; i++) { await sleep(2000); if (await ev(READY)) { await skipEntry(); await ev(`if(!/^#p[0-9]+$/.test(location.hash))location.hash='#p1'`); await sleep(700); c = await ev(MUSHAF) || 0; } } return c; };
 const front = () => { const a = adb('shell dumpsys activity activities'); const m = a.match(/(topResumedActivity|mResumedActivity)[^\n]*\{[^}]*\s([\w.]+\/[\w.]+)/); return m ? m[2] : ''; };
 const launch = () => adb(`shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${ACT}`);
 // Each feature test starts with the app open, so one problem does not hide the checks after it
@@ -89,10 +92,26 @@ try {
   const browsersAfter = ['com.android.chrome', 'com.google.android.apps.chrome'].filter(p => /^\d+/.test(adb(`shell pidof ${p}`)));
   check('no browser was opened', browsersAfter.length <= browsersBefore.length, browsersAfter.length ? 'running: ' + browsersAfter.join(',') : 'no browser running');
 
+  // First opening ever: sign-in page, then "without an account", then the entry (seven pictures), then home
+  stage('sign-in then the entry');
+  for (let i = 0; i < 30 && !await ev(`!!document.querySelector('#sgH')`); i++) await sleep(1000);
+  await sleep(1500);
+  check('the first opening shows the sign-in page', await ev(`location.hash==='#signin'&&!!document.querySelector('#sgH')&&document.querySelector('#splash').style.display==='none'`) === true);
+  phone('0-signin');
+  await evg(`document.querySelector('#sgH').click()`); await sleep(800);
+  await evg(`document.querySelector('#sgG').click()`); await sleep(4500);
+  const run = await ev(`(()=>{const s=document.querySelector('#splash');return s?[s.style.display,s.getAnimations({subtree:true}).filter(a=>a.playState==='running').length,[...s.querySelectorAll('img')].filter(i=>i.naturalWidth>100).length]:null})()`);
+  phone('0-entry');
+  check('the entry plays after sign-in', !!run && run[0] === '' && run[2] >= 7, JSON.stringify(run));
+  for (let i = 0; i < 30 && await ev(`!!document.querySelector('#splash')`); i++) await sleep(1000);
+  check('the entry ends by itself at the home page', await ev(`!document.querySelector('#splash')&&location.hash==='#home'`) === true); phone('0-home');
+
   stage('the Mushaf appears');
   const count = await waitMushaf();
   await shot('1-mushaf'); phone('1-mushaf-phone');
   check('the Mushaf appears', count > 0, count + ' ayahs on screen');
+  const tj = await ev(`(async()=>{for(let i=0;i<20&&!document.querySelector('.tw');i++)await new Promise(r=>setTimeout(r,500));return [document.querySelectorAll('.tw').length,document.querySelectorAll('.tjo').length,window.CSS&&CSS.highlights?[...CSS.highlights.values()].reduce((n,h)=>n+h.size,0):0]})()`);
+  check('tajweed colours are painted', !!tj && tj[0] > 0 && tj[1] + tj[2] > 0, 'words, old way, new way: ' + JSON.stringify(tj)); phone('1-tajweed-phone');
   const fonts = await ev(`(async()=>{await document.fonts.ready;return ['KFGQPC Hafs','Tajawal'].map(f=>f+':'+document.fonts.check('20px "'+f+'"')).join(' ')})()`);
   check('fonts', true, String(fonts), 'info');
 
