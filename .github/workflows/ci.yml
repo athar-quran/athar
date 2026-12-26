@@ -91,7 +91,7 @@ jobs:
         with: { name: test-results, path: test-results, if-no-files-found: ignore, retention-days: 14 }
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -193,11 +193,27 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
           script: bash android/app-check.sh
+      - id: emu2
+        name: Second try, only if the emulator itself stopped - install and test the standalone app on a clean Android 14 emulator
+        if: ${{ steps.emu.outcome == 'failure' && hashFiles('android-check/emulator-died') != '' }}
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          force-avd-creation: true
+          ram-size: 4096M
+          heap-size: 576M
+          cores: 3
+          disable-animations: true
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
+          script: bash android/app-check.sh
       - name: Android verdict (ENVIRONMENT or APP)
         if: ${{ !cancelled() }}
         run: |
-          if [ "${{ steps.emu.outcome }}" = success ]; then echo "::notice title=verdict android::standalone APK built from scratch, installed on a clean emulator, opened from its icon with no browser, Mushaf, pages, offline, restart, back button and screen sizes passed (see the run summary)"; exit 0; fi
-          if [ ! -f android-check/stage.txt ]; then echo "::error title=ENVIRONMENT - android emulator::the emulator did not start, so the APK was not tested (this says nothing about the app)"; else echo "::error title=APP - android::stopped at stage: $(cat android-check/stage.txt)"; fi
+          if [ "${{ steps.emu.outcome }}" = success ] || [ "${{ steps.emu2.outcome }}" = success ]; then echo "::notice title=verdict android::standalone APK built from scratch, installed on a clean emulator, opened from its icon with no browser, Mushaf, pages, offline, restart, back button and screen sizes passed (see the run summary)"; exit 0; fi
+          if [ ! -f android-check/stage.txt ]; then echo "::error title=ENVIRONMENT - android emulator::the emulator did not start, so the APK was not tested (this says nothing about the app)"; elif [ -f android-check/emulator-died ]; then echo "::error title=ENVIRONMENT - android emulator::the emulator itself stopped twice, at: $(cat android-check/emulator-died)"; else echo "::error title=APP - android::stopped at stage: $(cat android-check/stage.txt)"; fi
           exit 1
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
