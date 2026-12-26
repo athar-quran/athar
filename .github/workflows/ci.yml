@@ -14,6 +14,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   web:
+    if: ${{ !contains(github.event.head_commit.message, '[apk]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -106,7 +107,26 @@ jobs:
           mkdir -p android/app/src/main/res/mipmap-xxxhdpi android/app/src/main/res/drawable-nodpi
           cp icon-192.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cp icon-maskable-512.png android/app/src/main/res/drawable-nodpi/ic_fg.png
-          cp icon-512.png android/app/src/main/res/drawable-nodpi/splash.png      # The standalone app (development flavor) carries the whole app inside the APK: built here from web/ like the site
+          cp icon-512.png android/app/src/main/res/drawable-nodpi/splash.png
+      # The standalone app (development flavor) carries the whole app inside the APK: built here from web/ like the site
+      # Pictures, tafsir books and the recitation engine are already on the test site (main/beta). Take them from there,
+      # join and unpack the parts, and check every file against the list made on the owner's computer.
+      - name: Files from the test site
+        run: |
+          git fetch --depth 1 origin main
+          rm -rf site web/art web/tafsir web/asr
+          mkdir -p site web/art web/tafsir web/asr
+          git archive FETCH_HEAD beta | tar -x -C site
+          cp site/beta/art/* web/art/
+          cp site/beta/splash/*.jpg web/splash/
+          cp site/beta/adhkar.json adhkar.json
+          cp site/beta/tafsir/*.json web/tafsir/
+          for f in site/beta/tafsir/*.json.gz; do gunzip -c "$f" > "web/tafsir/$(basename "$f" .gz)"; done
+          for f in site/beta/asr/*; do case "$f" in *.gz.*) ;; *) cp "$f" web/asr/;; esac; done
+          for f in site/beta/asr/*.gz.0; do b="${f%.0}"; for i in $(seq 0 99); do if [ -f "$b.$i" ]; then cat "$b.$i"; fi; done | gunzip -c > "web/asr/$(basename "$b" .gz)"; done
+          sha256sum --quiet -c android/files.sha256
+          # only the current source folder is compiled
+          find android/app/src/development/java/io/github -mindepth 1 -maxdepth 1 ! -name athar_quran -exec rm -rf {} +
       - name: App files inside the APK
         shell: pwsh
         run: |
@@ -114,9 +134,9 @@ jobs:
           Copy-Item quran.json, tafsir.json, hafs.json, adhkar.json web/
           Copy-Item sw.js, manifest.json mobile/
           $www = 'android/app/src/development/assets/www'
-          ./tools/build_mobile.ps1 -CacheVersion 54 -Out $www
+          ./tools/build_mobile.ps1 -CacheVersion 140 -Out $www
           Copy-Item icon-*.png, manifest.json $www
-          Get-ChildItem $www | ForEach-Object { "$($_.Name) $($_.Length)" }
+          Get-ChildItem $www -File | ForEach-Object { "$($_.Name) $($_.Length)" }
       - name: Lint and test APK
         working-directory: android
         run: gradle --no-daemon --no-build-cache --rerun-tasks clean lintProductionRelease assembleDevelopmentDebug
@@ -180,3 +200,22 @@ jobs:
         if: ${{ !cancelled() }}
         with: { name: android-check, path: android-check, if-no-files-found: ignore, retention-days: 14 }
 
+  # Only for an update whose title contains [apk], and only if the Android checks above passed:
+  # the very same APK that was tested becomes a pre-release with a public download link.
+  apk-link:
+    if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[apk]') }}
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: athar-test-apk, path: apk }
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv "$(find apk -name '*.apk' | head -1)" athar.apk
+          sha256sum athar.apk
+          gh release create "apk-140-${{ github.run_number }}" athar.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "ATHAR Android test v140" --notes "Test version for Android phones."
