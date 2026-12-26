@@ -25,7 +25,7 @@ function webSpeech(){const R=window.SpeechRecognition||window.webkitSpeechRecogn
  return {start(){want=true;mk();r.start();return Promise.resolve()},stop(){want=false;try{if(r)r.stop()}catch(e){}return Promise.resolve()},onFinal(f){fin=f},onPartial(f){par=f},onState(f){st=f}}}
 function wireDict(d){DICT=d;try{DICT.onFinal(({text,confidence,alts})=>handleText(text||'',confidence,alts));DICT.onPartial(({text})=>partialText(text||''));DICT.onState(({state,reason})=>{if(state==='idle')rcIdle(reason)})}catch(e){}const n=$('#rnoDict');if(n)n.hidden=true}
 function initWebSpeech(){const w=webSpeech();if(w)wireDict(w)}
-if('serviceWorker' in navigator){const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!reloaded){reloaded=true;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}))}
+if('serviceWorker' in navigator){const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!reloaded){reloaded=true;try{if(!document.getElementById('splash'))sessionStorage.setItem('athar.noent','1')}catch(e){}location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}))}
 
 '@
 $WS = $WS.Replace("`r`n", "`n")
@@ -88,6 +88,7 @@ if ($Beta) {
     if (-not $s.Contains($k)) { throw "storage key not found: $k" }
     $s = $s.Replace($k, $k.Replace("'athar", "'athar-beta"))
   }
+  if ($fb) { if (-not $s.Contains("SMEM='athar.sync'")) { throw 'sync key not found' }; $s = $s.Replace("SMEM='athar.sync'", "SMEM='athar-beta.sync'") }
   # Data files and icons are byte-identical to production, so the test build reads them from the parent folder.
   foreach ($f in 'quran.json', 'tafsir.json', 'hafs.json') {
     if (([regex]::Matches($s, [regex]::Escape("fetch('$f')"))).Count -lt 1) { throw "fetch not found: $f" }
@@ -145,6 +146,15 @@ Copy-Item (Join-Path $Root 'web/splash/*.jpg') (Join-Path $Out 'splash') -Force
 New-Item -ItemType Directory -Force (Join-Path $Out 'art') | Out-Null
 Copy-Item (Join-Path $Root 'web/art/*.*') (Join-Path $Out 'art') -Force
 
+# Google's Firebase web library, served from our own folder (web/fb). Without it sign-in cannot start.
+if ($fb) {
+  New-Item -ItemType Directory -Force (Join-Path $Out 'fb') | Out-Null
+  foreach ($x in @('app', 'auth', 'firestore') + $(if ($fb.appCheckKey) { 'app-check' })) {
+    $f = Join-Path $Root "web/fb/firebase-$x-compat.js"
+    if (Test-Path $f) { Copy-Item $f (Join-Path $Out 'fb') -Force } else { Write-Warning "web/fb/firebase-$x-compat.js is missing: sign-in will not work in this build" }
+  }
+}
+
 $swSrc = Join-Path $Root 'mobile/sw.js'
 $sw = if (Test-Path $swSrc) { [IO.File]::ReadAllText($swSrc, $utf8) } else { '' }
 $sw = [regex]::Replace($sw, "const C='athar-v\d+'", "const C='athar-v$CacheVersion'")
@@ -197,7 +207,7 @@ if ($Beta) {
 }
 [IO.File]::WriteAllText((Join-Path $Out 'sw.js'), $sw, $utf8)
 # Policy pages (no scripts). The contact line comes from -Contact; without it they point to the public GitHub issues page.
-$issues = 'https://github.com/eyad0566991978-ops/athar/issues'
+$issues = 'https://github.com/athar-quran/athar/issues'
 if ($Contact -and $Contact -notmatch '^[^@\s<>"]+@[^@\s<>"]+\.[a-z]+$') { throw 'Contact must be an email address' }
 $line = if ($Contact) { "<a href=`"mailto:$Contact`">$Contact</a>" } else { "<a href=`"$issues`">صفحة الملاحظات على GitHub</a> (صفحة عامة يراها الجميع، فلا تكتب فيها معلومات شخصية)" }
 foreach ($f in 'privacy.html', 'terms.html', 'support.html', 'delete-account.html') {
