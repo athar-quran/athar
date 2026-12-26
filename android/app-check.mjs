@@ -10,7 +10,9 @@ const PKG = process.env.PKG, ACT = `${PKG}/io.github.athar_quran.athar.MainActiv
 const ORIGIN = 'https://appassets.androidplatform.net', START = ORIGIN + '/assets/www/';
 const dir = 'android-check', results = [], errs = [], log = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const sh = c => { try { return execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000, maxBuffer: 1 << 28 }).trim(); } catch (e) { return ((e.stdout || '') + (e.stderr || '')).trim(); } };
+// A stuck emulator must not eat the whole hour: each command gets 45 s, and five stuck commands in a row stop the test with a clear reason
+let stuck = 0, giveUp = false;
+const sh = c => { try { const r = execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 45000, maxBuffer: 1 << 28 }).trim(); stuck = 0; return r; } catch (e) { if (e.code === 'ETIMEDOUT' && ++stuck >= 5 && !giveUp) { giveUp = true; throw new Error('the emulator stopped answering'); } return ((e.stdout || '') + (e.stderr || '')).trim(); } };
 const adb = c => sh('adb ' + c);
 const stage = s => { fs.writeFileSync(`${dir}/stage.txt`, s); console.log('== ' + s); };
 const check = (name, pass, detail = '', kind = 'app') => {
@@ -105,6 +107,8 @@ try {
   check('the entry plays after sign-in', !!run && run[0] === '' && run[2] >= 7, JSON.stringify(run));
   for (let i = 0; i < 30 && await ev(`!!document.querySelector('#splash')`); i++) await sleep(1000);
   check('the entry ends by itself at the home page', await ev(`!document.querySelector('#splash')&&location.hash==='#home'`) === true); phone('0-home');
+  // The moving entry is checked; the rest does not need motion, which is very heavy on a phone drawn by software
+  adb('shell settings put global animator_duration_scale 0');
 
   stage('the Mushaf appears');
   const count = await waitMushaf();
