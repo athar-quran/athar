@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IVoFdhxYD1sebtm/WT/9NdmGWVNfdp91cJKYZxBzlMc=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data:; media-src blob: https://cdn.islamic.network; connect-src 'self' https://cdn.islamic.network; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aaQu4yogg2VU1LXh65zWzSBiMsxCIAlcHO/pS4ckTUQ=' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data:; media-src blob: https://cdn.islamic.network; connect-src 'self' https://cdn.islamic.network; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
@@ -53,7 +53,7 @@ a{color:inherit;text-decoration:none}
 :focus-visible{outline:2px solid var(--em);outline-offset:2px}
 .app{max-width:640px;margin:auto;min-height:100vh}
 .hdr{position:sticky;top:0;z-index:20;background:var(--bg);padding-top:env(safe-area-inset-top)}
-.hdr::before{content:"نسخة تجريبية v139";display:block;text-align:center;font-size:13px;padding:4px;background:var(--em);color:#1a1305}
+.hdr::before{content:"نسخة تجريبية v140";display:block;text-align:center;font-size:13px;padding:4px;background:var(--em);color:#1a1305}
 main{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
 .sheet{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .hrow{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px;min-height:60px}
@@ -1232,11 +1232,18 @@ main:has(>.streak.ac) :is(.hqk,.acb,.arf) .acv canvas{display:none}main:has(>.st
 .splash .spn{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 44px);display:flex;align-items:center;justify-content:center;gap:14px;direction:rtl;color:#e3c270;animation:bsmIn 1s .25s var(--ez) both}
 .splash .spn b{font:400 34px/1.5 "KFGQPC Hafs",serif}.splash .spn i{width:22px;height:1.5px;border-radius:2px;background:#e3c270b3}.splash .spn span{font:400 25px/1.5 Amiri,Georgia,serif;letter-spacing:.14em;margin-inline-start:-.07em;direction:ltr}
 
+/* v140: سفاري (كل متصفحات الآيفون) لا يرسم CSS Highlights على نص ممنوع تحديده (WebKit 278455)، وصفحة المصحف كذلك، فاختفت ألوان التجويد.
+   كلمات المصحف وحدها تقبل التحديد في سفاري، و tjNoSel في الكود يمنع ظهور التحديد فعلاً. كروم لا يتأثر */
+@supports (font:-apple-system-body){#view:has(.dock) .qtext .tw,.bsm .tw,.tja .tw,.tjg .tw{-webkit-user-select:text;user-select:text}}
+/* آيفون أقدم من 17.2: لا يعرف Highlights أصلاً. نرسم الكلمة كاملة (فتبقى حروفها متصلة) فوق نفسها بلون الحكم، ونقصّها على حروف الحكم */
+.tjf .tw{position:relative}.tjo{position:absolute;inset:0;pointer-events:none;-webkit-user-select:none;user-select:none}.tjo::before{content:attr(data-w);position:absolute;inset-inline-start:0;top:0;line-height:normal;white-space:nowrap}
+.tjo:is(.t18,.t19,.t23,.t25)::before{text-decoration:underline dotted;text-decoration-thickness:2px;text-underline-offset:6px;-webkit-text-fill-color:#0000}
 /* v139: دخلة التطبيق النهائية: باب العمود ← الدرج ونور ذهبي ← قبة الصخرة كاملة ← بابها ← جوا القبة والبسملة على الحزام. الصور web/art/en-*.jpg */
 .splash{--w:min(100vw,56.25vh);touch-action:manipulation}
 .ent{position:absolute;top:0;bottom:0;left:50%;aspect-ratio:9/16;transform:translateX(-50%);overflow:hidden}
 .ent>div{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;opacity:0}
-.ent>.e-a1{width:108%;height:45.5625%}
+/* v140: باب العمود ظاهر من أول لحظة وبمكان أول لقطة بالضبط، فلا تظهر شاشة سوداء قبل الحركة */
+.ent>.e-a1{width:108%;height:45.5625%;opacity:1;transform:translate(1.3007%,49.786%) scale(.9)}.splash.still .e-a1{opacity:0;transition:opacity .7s var(--ez)}
 .e-a1 img{-webkit-mask:linear-gradient(#000 80%,#0000 99%);mask:linear-gradient(#000 80%,#0000 99%)}
 /* البسملة على حزام الرخام بين القبة والأقواس، جزء من المشهد نفسه */
 .e-bs{position:absolute;left:27.6%;width:44.8%;top:37.5%;color:#f3dca6}.e-bs svg{display:block;width:100%;height:auto;filter:drop-shadow(0 2px 2px #000a)}
@@ -1283,7 +1290,7 @@ main:has(>.streak.ac) :is(.hqk,.acb,.arf) .acv canvas{display:none}main:has(>.st
 <div class="e-b3"><img alt="" class="e-ms" data-s="art/en-b3.jpg"><div class="e-dp"></div><div class="e-hl"></div><div class="e-bm x"><s></s><s></s></div><div class="e-bm y"><s></s><s></s></div></div>
 <div class="e-b4"><div class="e-dr e-r2"><u></u><i><em></em></i><i><em></em></i></div><img alt="" class="e-ms" data-s="art/en-b4.jpg"><div class="e-sm"></div></div>
 <div class="e-b2"><div class="e-lt"></div><img alt="" data-s="art/en-b2.jpg"></div>
-<div class="e-a1"><img alt="" data-s="art/en-a1.jpg"></div>
+<div class="e-a1"><img alt="" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAA0JCgsKCA0LCwsPDg0QFCEVFBISFCgdHhghMCoyMS8qLi00O0tANDhHOS0uQllCR05QVFVUMz9dY1xSYktTVFH/2wBDAQ4PDxQRFCcVFSdRNi42UVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVH/wAARCAAkADADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDzEAnoM0YI5xV7SiFmZj2q4ojdJVKA8DI9s9vSk3YaVzEpa3ZdKhUF0T5VXcSW47f4H86bHpcJG50O0ruyDx/nkUuZD5WYmDjOKCCOoxW4fLjSFQqjAOB3xnvVHVm3TK3TIoTuJqwzTyQz461qwsDbzA9cCsi0GGJPQ1fSQiJ1AyW9TRIaLX2to7UoCoJbGTzilW6aS12llY5wSOM4qvHG0oCqyIxYYJNLIrwBkLo7bjyDio0K1FkYeRGO4zWbqLFmTPPFW2kby1UjpVO8BYgjtVxJZArEdDUiyN60UUySVJXUZBpJJXPU5oopDI2kbGM0xmJ6miimI//Z" data-s="art/en-a1.jpg"></div>
 <div class="e-b1"><div class="e-dr e-r1"><u></u><i><em></em></i><i><em></em></i></div><img alt="" class="e-ms" data-s="art/en-b1.jpg"></div>
 </div><div class="etx"><div class="spn"><b>أثر</b><i></i><span lang="en">ATHAR</span></div></div></div>
 <div class="app">
@@ -1293,15 +1300,16 @@ main:has(>.streak.ac) :is(.hqk,.acb,.arf) .acv canvas{display:none}main:has(>.st
 <div class="toast" id="toast" role="status"></div>
 <div id="sheetRoot"></div>
 <script>
-/* الدخلة الكاملة أول فتحة في اليوم، وبعدها الشاشة الأخيرة فقط. لمسة على الشاشة تتخطاها. ENT ينتهي عندما تنتهي الدخلة */
-window.ENT=new Promise(ok=>{
- const ENT_DAILY=1,S=document.getElementById('splash'),q=s=>S.querySelector(s),d=new Date(),day=[d.getFullYear(),d.getMonth()+1,d.getDate()].join('-');
- let seen='';try{seen=localStorage.getItem('athar-beta.entry')}catch(e){}
+/* الدخلة كاملة مع كل فتحة للتطبيق. أول مرة في الحياة: صفحة الدخول أولاً، وبعدها الدخلة. لمسة على الشاشة تتخطاها. ينتهي وعد ENT() عندما تنتهي الدخلة */
+window.ENT=()=>new Promise(ok=>{
+ const S=document.getElementById('splash'),q=s=>S.querySelector(s);
  const load=i=>{i.src=i.dataset.s;return i.decode()},lim=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(no,ms))]);
  const still=()=>{const go=()=>{S.classList.add('still');setTimeout(ok,2200)};lim(load(q('.e-a4 img')),1500).then(go,go)};
  S.addEventListener('pointerdown',()=>ok(),{once:true});
- if((ENT_DAILY&&seen===day)||!S.animate||matchMedia('(prefers-reduced-motion:reduce)').matches)return still();
- lim(Promise.all([...S.querySelectorAll('img')].map(load)),6000).then(async()=>{
+ /* إعادة تحميل داخلية بعد تنزيل تحديث: ليست فتحة جديدة */
+ try{if(sessionStorage.getItem('athar.noent')){sessionStorage.removeItem('athar.noent');return ok()}}catch(e){}
+ if(!S.animate||matchMedia('(prefers-reduced-motion:reduce)').matches)return still();
+ lim(Promise.all([...S.querySelectorAll('img')].map(load)),20000).then(async()=>{
    ['b1','b3','b4'].forEach(k=>S.style.setProperty('--'+k,`url("art/en-${k}.jpg")`));
 const T=10200,L=-107,D=9150,N=250,W=756,H=1344;
 const p=(a,b,t)=>Math.max(0,Math.min(1,(t-a)/(b-a))),sm=(a,b,t)=>{const x=p(a,b,t);return x*x*(3-2*x)},out=(a,b,t)=>1-Math.pow(1-p(a,b,t),3);
@@ -1322,7 +1330,7 @@ function play(){
  const go=(e,f)=>run.push(e.animate(Array.from({length:N+1},(_,i)=>f(i/N*(T+L)-L)),{duration:D,fill:'both'}));
  const n=(x,d=4)=>+x.toFixed(d),tr=(M,w=W,h=H)=>`translate(${n(M.x/w*100)}%,${n(M.y/h*100)}%) scale(${n(M.k,5)})`;
  const lay=(s,M,op,w,h)=>go(q(s),t=>({transform:tr(M(t),w,h),opacity:n(op(t),3)}));
- lay('.e-a1',t=>o(G(t),{k:1,x:-30.2,y:257}),t=>m2(t)>1.1?0:sm(107,385,t),816.48,612.36);
+ lay('.e-a1',t=>o(G(t),{k:1,x:-30.2,y:257}),t=>m2(t)>1.1?0:1,816.48,612.36);
  lay('.e-b1',t=>o(G(t),{k:.22684,x:292.3,y:568.8}),t=>m2(t)>3.39?0:sm(2,3.7,m1(t)));
  lay('.e-b2',La,t=>t<1900||m3(t)>4.59?0:1);
  go(q('.e-lt'),t=>({opacity:n(1-sm(4400,4980,t),3)}));
@@ -1343,15 +1351,14 @@ function play(){
  go(q('.spn'),t=>{const x=out(9550,10080,t);return{opacity:n(x,3),transform:`translateY(${n(9*(1-x),2)}px)`}});
 }
 async function warm(){
- const c=document.createElement('div');c.style.cssText='position:absolute;inset:0;background:#000;z-index:5;opacity:.997';S.append(c);play();
+ const c=document.createElement('div');c.style.cssText='position:absolute;inset:0;background:#000;z-index:5;opacity:.997';c.innerHTML='<div class="ent"><div class="e-a1"></div></div>';c.querySelector('.e-a1').append(q('.e-a1 img').cloneNode());S.append(c);play();
  const f=()=>new Promise(r=>{const x=setTimeout(r,120);requestAnimationFrame(()=>{clearTimeout(x);r()})});
- for(const t of [600,1900,2800,3700,4600,5000,5500,6100,6700,7400,8100,8900,9800]){run.forEach(a=>{a.pause();a.currentTime=(t+L)*D/(T+L)});await f();await f()}
+ const W0=performance.now();for(const t of [600,1900,2800,3700,4600,5000,5500,6100,6700,7400,8100,8900,9800]){run.forEach(a=>{a.pause();a.currentTime=(t+L)*D/(T+L)});await f();await f();if(performance.now()-W0>1500)break}
  c.remove();play()
 }
    await warm();
-   try{localStorage.setItem('athar-beta.entry',day)}catch(e){}
    setTimeout(ok,D+900)
- }).catch(still)
+ }).catch(()=>setTimeout(ok,600))/* الصور لم تصل: يبقى باب العمود ثم يفتح التطبيق */
 });
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -1555,22 +1562,32 @@ function tjTok(s,a){const key=s+':'+a;if(TJC.has(key))return TJC.get(key);const 
  const o={p:P,h:H,g:G,r:W};if(TJC.size>800)TJC.clear();TJC.set(key,o);return o}
 /* المسافات كما في المصدر (بعد ۞ مسافة غير قابلة للكسر) */const qHtml=(s,a)=>{if(!tjOn())return esc(dispText(s,a));const T=tjTok(s,a);return T.h.map((h,i)=>(i?esc(T.g[i]):'')+h).join('')};
 /* رسم ألوان التجويد بـ CSS Custom Highlight API: يلوّن مقاطع من النص دون إضافة عناصر، فتبقى حروف الكلمة متصلة في كل المتصفحات.
-   المتصفح الذي لا يدعمه (Safari قبل 17.2) يعرض النص متصلاً بلا ألوان، ولا يفصل الحروف. الكلمات المخفية لا تُلوَّن. */
+   المتصفح الذي لا يدعمه (Safari قبل 17.2) تلوّنه tjOver، ولا يفصل الحروف. الكلمات المخفية لا تُلوَّن. */
 const TV_RE=/[ئبتثجحخسشصضطظعغفقكلمنهيـ][\u064B-\u0655\u0670\u06D6-\u06ED\u08F0-\u08F2]*[جحخ]|ل[\u064B-\u0655\u0670\u06D6-\u06ED\u08F0-\u08F2]*[اأإآٱ]/,tvA=w=>TV_RE.test(w)?` tv" data-w="${esc(w)}`:'';
 const TJH=typeof CSS!=='undefined'&&!!CSS.highlights&&typeof Highlight==='function';
 const TJ_HIDE='.qa.hid:not(.rev):not(.pk),.qa.pk .pw:not(.on),.qa.rcx,.qa.rcq .w.hd,.qa.rcq .w.hint,.qa.rcq .w.unk,.qa.rcq .w.simw,.qa .smw,.bsm.rch';
-function tjPaint(){if(!TJH)return;const hs=TJA.map(()=>[]),off=tjOffSet(),simple=S.prefs.tjMode==='s';
+/* بديل المتصفحات القديمة: مقطع مقصوص فوق الكلمة لكل حكم. النسب المئوية تبقى صحيحة عند تغيير حجم الخط */
+function tjOver(){TJMO&&TJMO.disconnect();const off=tjOffSet(),simple=S.prefs.tjMode==='s',L=[];document.documentElement.classList.add('tjf');
+ for(const el of document.querySelectorAll('.tw[data-tj]')){const n=el.firstChild;if(!n||n.nodeType!==3||[...el.children].some(c=>!c.classList.contains('tjo')))continue;const hid=!!el.closest(TJ_HIDE),g0=!!el.closest('.tjg'),it=[];
+  if(!hid)for(const x of (el.dataset.tj+' '+(el.dataset.tx||'')).split(' ')){if(!x)continue;const[o,l,r]=x.split(',').map(Number);if(!(r>=0&&r<TJA.length)||o<0||o+l>n.length||(!g0&&(off.has(r)||(simple&&TJS_NONE.has(r)))))continue;/* حكم على علامة فوق الحرف وحدها: القصّ يلوّن الحرف نفسه، وهذا خطأ، فنتركه */if(/^[\u064B-\u065F\u0670\u06D6-\u06E4\u06E7-\u06ED\u08F0-\u08F2]+$/.test(n.data.slice(o,o+l)))continue;it.push([o,l,r])}
+  const key=it.join('|');if((el.tjk||'')===key&&el.children.length===it.length)continue;const B=el.getBoundingClientRect();if(!B.width)continue;
+  L.push([el,key,it.map(([o,l,r])=>{const g=document.createRange();g.setStart(n,o);g.setEnd(n,o+l);const q=[...g.getClientRects()].filter(c=>c.width>0);if(!q.length)return'';const a=Math.min(...q.map(c=>c.left)),b=Math.max(...q.map(c=>c.right));return`<i class="tjo t${r}" aria-hidden="true" data-w="${esc(n.data)}" style="clip-path:inset(-60% ${((B.right-b)/B.width*100).toFixed(2)}% -60% ${((a-B.left)/B.width*100).toFixed(2)}%)"></i>`}).join('')])}
+ for(const[el,key,H]of L){el.querySelectorAll(':scope>.tjo').forEach(c=>c.remove());el.insertAdjacentHTML('beforeend',H);el.tjk=key}
+ TJMO&&TJMO.observe(document.documentElement,TJMV)}
+function tjPaint(){if(!TJH)return tjOver();const hs=TJA.map(()=>[]),off=tjOffSet(),simple=S.prefs.tjMode==='s';
  for(const el of document.querySelectorAll('.tw[data-tj]')){if(el.closest(TJ_HIDE))continue;const n=el.firstChild;if(!n||n.nodeType!==3||n.nextSibling)continue;
   const g0=!!el.closest('.tjg');for(const x of (el.dataset.tj+' '+(el.dataset.tx||'')).split(' ')){if(!x)continue;const[o,l,r]=x.split(',').map(Number);if(!(r>=0&&r<hs.length)||o<0||o+l>n.length)continue;if(!g0&&(off.has(r)||(simple&&TJS_NONE.has(r))))continue;const g=document.createRange();g.setStart(n,o);g.setEnd(n,o+l);hs[r].push(g)}}
  hs.forEach((a,i)=>{const h=new Highlight(...a);h.priority=i<TJK.length?1:0;CSS.highlights.set('t'+i,h)})}
 /* المراقب يجمع كل تغييرات الصفحة في نداء واحد، فلا نحتاج requestAnimationFrame (يتوقف في الخلفية) */
-if(TJH)new MutationObserver(tjPaint).observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
+const TJMV={subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']},TJMO=new MutationObserver(()=>tjPaint());TJMO.observe(document.documentElement,TJMV);
+/* سفاري فقط: كلمات المصحف تقبل التحديد حتى تُلوَّن، فنلغي أي تحديد يبدأ فيها، والضغطة المطوّلة تبقى لقائمة الآية */
+if(TJH&&CSS.supports('font:-apple-system-body')){const tjNoSel=n=>{const e=n&&(n.nodeType===1?n:n.parentElement);return !!(e&&e.closest('#view:has(.dock) .qtext,.bsm,.tja'))};document.addEventListener('selectstart',e=>{if(tjNoSel(e.target))e.preventDefault()});document.addEventListener('selectionchange',()=>{const g=getSelection();if(g.rangeCount&&!g.isCollapsed&&tjNoSel(g.anchorNode))g.removeAllRanges()})}
 /* أول موضع لكل حكم في البيانات نفسها، ليُعرض مثالاً في دليل الألوان */
 function tjExample(ri,from=1){for(let s=from;s<=114;s++){const n=HF[s-1].length;for(let a=1;a<=n;a++){const T=tjTok(s,a);for(let w=0;w<T.r.length;w++)if(T.r[w].some(x=>+x.split(',')[2]===ri)){const a0=Math.max(0,w-1),a1=Math.min(T.p.length-1,w+1);/* المثال يلوّن هذا الحكم وحده */const h=T.p.slice(a0,a1+1).map((p,k)=>{const rr=T.r[a0+k].filter(x=>+x.split(',')[2]===ri);return rr.length?`<span class="tw${tvA(p)}" data-tj="${rr.join(' ')}">${esc(p)}</span>`:esc(p)}).join(' ');return {s,a,h}}}}return null}
 function tjSheet(){const on=S.prefs.tj,ok=!!(TJ&&HF);
  sheet(tr('ألوان التجويد','Tajweed colours'),`<div class="grp"><button class="sw" id="tjT"><span>${tr('تلوين أحكام التجويد في المصحف','Colour tajweed rules in the Mushaf')}</span><i class="tg ${on?'on':''}"></i></button></div>
  ${ok?'':`<p class="mute">${tr('بيانات التجويد لم تُحمَّل بعد.','Tajweed data has not loaded yet.')}</p>`}
- ${TJH?'':`<p class="mute">${tr('متصفحك لا يدعم تلوين الحروف دون فصلها، فيظهر المصحف بلا ألوان. حدّث النظام (iOS 17.2 أو أحدث) لتظهر الألوان.','Your browser cannot colour letters without splitting them, so the Mushaf is shown without colours. Update (iOS 17.2 or later) to see them.')}</p>`}
+ ${TJH?'':`<p class="mute">${tr('نظام جهازك قديم، فالعلامات الصغيرة فوق الحروف لا تُلوَّن. حدّث النظام (iOS 17.2 أو أحدث) لتظهر كلها.','Your system is older, so small marks above letters are not coloured. Update to iOS 17.2 or later to see them all.')}</p>`}
  <button class="btn w" id="tjFull" style="margin:10px 0 4px">${ic('tjw')} ${tr('إعدادات التجويد ودليل الأحكام','Tajweed settings & rules guide')}</button><div class="tjl">${TJA.map((k,i)=>{const x=ok?tjExample(i):null;return `<div class="tjr"><i class="tjsw t${i}"></i><span class="tx"><b>${tr(TJN[i][0],TJN[i][1])}</b>${x?`<small><span class="tjx hafs-x">${x.h}</span> <span class="mute">${esc(sName(x.s))} ${num(x.a)}</span></small>`:''}</span></div>`}).join('')}</div>
  <p class="mute" style="font-size:13px;line-height:1.8">${tr('اللون على الحرف المعني نفسه. الإظهار والترقيق يظهران بخط منقّط تحت الحرف، وهما مع اللام القمرية مخفية افتراضياً وتُفعَّل من صفحة الإعدادات. الراء ولام لفظ الجلالة ملوّنة من حركاتها المكتوبة، ولا تُلوَّن عند آخر الآية أو علامة الوقف لأن حكمها يتغير بالوقف.','The colour is on the letter itself. Izhar and light letters show as a dotted underline; they and lam qamariyyah are off by default. Ra and the lam of Allah follow their written vowels and are not coloured where stopping would change them.')}</p>
  <p class="mute" style="font-size:12px;line-height:1.7">${tr('مصدر الأحكام: مشروع quran-tajweed المفتوح (cpfair، رخصة CC BY 4.0)، منقولة آلياً على نص مجمع الملك فهد ومطابَقة مع مصدر ثانٍ منشور (AlQuran Cloud). الأحكام مولّدة آلياً وليست مراجَعة يدوياً من مختص، فإن رأيت خطأً فأخبرنا.','Rules: open quran-tajweed data (cpfair, CC BY 4.0), mapped onto the King Fahd Complex text and checked against a second published source (AlQuran Cloud). They are machine-generated, not reviewed by a specialist; please report mistakes.')}</p>`,
@@ -1671,7 +1688,7 @@ function vTajweed(){subHeader(tr('التجويد وألوان المصحف','Taj
  const grpOn=g=>g[2]?TJA.every((_,i)=>g[2].includes(i)?!off.has(i):off.has(i)):off.size===0;
  $('#view').innerHTML=`<div class="tjp">
  <div class="grp"><button class="sw" id="tjM"><span>${tr('تلوين أحكام التجويد في المصحف','Colour tajweed rules in the Mushaf')}</span><i class="tg ${P.tj?'on':''}"></i></button></div>
- ${ok?'':`<p class="mute">${tr('بيانات التجويد لم تُحمَّل بعد.','Tajweed data has not loaded yet.')}</p>`}${TJH?'':`<p class="mute">${tr('متصفحك لا يدعم تلوين الحروف دون فصلها، فيظهر المصحف بلا ألوان. حدّث النظام (iOS 17.2 أو أحدث).','Your browser cannot colour letters without splitting them. Update to iOS 17.2 or later.')}</p>`}
+ ${ok?'':`<p class="mute">${tr('بيانات التجويد لم تُحمَّل بعد.','Tajweed data has not loaded yet.')}</p>`}${TJH?'':`<p class="mute">${tr('نظام جهازك قديم، فالعلامات الصغيرة فوق الحروف لا تُلوَّن. حدّث النظام (iOS 17.2 أو أحدث) لتظهر كلها.','Your system is older, so small marks above letters are not coloured. Update to iOS 17.2 or later to see them all.')}</p>`}
  <h3 class="s">${tr('نمط الألوان','Colour style')}</h3>
  <div class="tjmode"><button data-tjm="d" class="${simple?'':'on'}"><b>${tr('ألوان أثر المفصّلة','ATHAR detailed')}</b><small>${tr('لكل حكم لونه الخاص، والأحكام الأساسية بألوانها المعروفة','Each rule its own colour; the main rules keep their usual colours')}</small></button><button data-tjm="s" class="${simple?'on':''}"><b>${tr('ألوان مبسّطة','Simple')}</b><small>${tr('٨ ألوان: المدود، الغنة، القلقلة، التفخيم، وما لا يُنطق','8 colours: madd, ghunnah, qalqalah, tafkhim, silent')}</small></button></div>
  <h3 class="s">${tr('عرض سريع','Quick view')}</h3><div class="chips">${TJG.map((g,k)=>`<button class="pill ${P.tj&&grpOn(g)?'on':''}" data-tjq="${k}">${tr(g[0],g[1])}${g[2]?' '+tr('فقط','only'):''}</button>`).join('')}</div>
@@ -3699,7 +3716,7 @@ const helloSet=()=>{try{localStorage.setItem('athar-beta.hello','1')}catch(e){}}
 const helloNew=()=>{try{return !localStorage.getItem('athar-beta.hello')&&!S.updatedAt&&!S.last&&!S.sessions.length}catch(e){return false}};
 function vSign(step){$('#hdr').innerHTML='';document.body.classList.add('sgn');const star=(x,y,r,o)=>`<path d="${GX.star8(0,r,r*.76)}" transform="translate(${x} ${y})" opacity="${o}"/>`;
  const art=`<svg class="sgart" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="sg1" cx=".5" cy=".62" r=".6"><stop offset="0" stop-color="#e3c270" stop-opacity=".34"/><stop offset="1" stop-color="#e3c270" stop-opacity="0"/></radialGradient><linearGradient id="sg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset="1" stop-color="#b8862f"/></linearGradient></defs><rect width="400" height="300" fill="url(#sg1)"/><g class="sgr" fill="none" stroke="url(#sg2)" stroke-width="1">${[132,104,78].map((r,i)=>`<path d="${GX.star8(0,r,r*.8)}" transform="translate(200 158) rotate(${i*11})" opacity="${.22+i*.2}"/>`).join('')}</g><g fill="#e3c270">${star(52,60,4,.8)}${star(346,48,5,.7)}${star(322,214,3,.6)}${star(78,226,3.5,.6)}${star(128,30,2.5,.5)}${star(268,24,3,.5)}</g></svg>`;
- const off=!CLOUD,note=(m,c)=>{const e=$('#sgE');if(e){e.textContent=m;e.className='sge '+(c||'')}},done=()=>{helloSet();document.body.classList.remove('sgn');go('#home')};
+ const off=!CLOUD,note=(m,c)=>{const e=$('#sgE');if(e){e.textContent=m;e.className='sge '+(c||'')}},done=()=>{helloSet();entGo();document.body.classList.remove('sgn');go('#home')};
  const top=(t,s)=>`<div class="sg">${art}<div class="sgl"><span class="lw">أثر</span></div><div class="sgb"><h1>${t}</h1><p>${s}</p>`;
  if(step==='mail'||step==='new'){const nw=step==='new';$('#view').innerHTML=top(nw?tr('أنشئ حسابك','Create your account'):tr('أهلاً بعودتك','Welcome back'),nw?tr('حتى يبقى تقدمك معك على كل أجهزتك','Keep your progress on every device'):tr('سجّل الدخول ببريدك','Sign in with your email'))+`<form id="sgF"><input class="inp" id="sgM" type="email" autocomplete="email" inputmode="email" dir="ltr" placeholder="${tr('البريد الإلكتروني','Email')}" aria-label="${tr('البريد الإلكتروني','Email')}" required><div class="sgpw"><input class="inp" id="sgP" type="password" autocomplete="${nw?'new-password':'current-password'}" dir="ltr" minlength="8" placeholder="${nw?tr('كلمة المرور، ٨ أحرف أو أكثر','Password, 8+ characters'):tr('كلمة المرور','Password')}" aria-label="${tr('كلمة المرور','Password')}" required><button type="button" class="ic" id="sgV" aria-label="${tr('إظهار كلمة المرور','Show password')}">${ic('eyeo')}</button></div>
   <button class="btn sgm" type="submit">${nw?tr('إنشاء الحساب','Create account'):tr('تسجيل الدخول','Sign in')}</button></form><p id="sgE" class="sge" role="status"></p><div class="sgx">${nw?`<button id="sgS">${tr('عندي حساب','I have an account')}</button>`:`<button id="sgR">${tr('نسيت كلمة المرور','Forgot password')}</button><button id="sgS">${tr('حساب جديد','New account')}</button>`}<button id="sgB">${tr('رجوع','Back')}</button></div></div></div>`;
@@ -3795,7 +3812,7 @@ function vPrefs(){
   ${sec(tr('التنزيلات','Downloads'),row('radio',tr('القراء','Reciters'),'','#reciters')+row('tafsir',T.tafsir,'','#prefs-tafsir'))}
   ${sec(tr('الخصوصية','Privacy'),row('lock',T.data,'','#prefs-data')+(IN_CLAUDE?'':row('lock',tr('سياسة الخصوصية','Privacy policy'),'','privacy.html')+row('book',tr('شروط الاستخدام','Terms of use'),'','terms.html')+row('alert',tr('المساعدة والتواصل','Help & contact'),'','support.html'))+row('trash',tr('حذف جميع البيانات والتسجيلات','Delete all data'),'','','pDel','dng'))}
  <h3 class="s">${tr('عن أثر','About')}</h3><div class="grp">${row('star',tr('مزايا أثر','ATHAR features'),'','#premium')}${((i,l,sub)=>`<div class="ri"><span class="si">${ic(i)}</span><span class="tx">${l}<small>${sub}</small></span></div>`)('book',tr('مصادر المحتوى','Sources'),tr('نص القرآن: الرسم العثماني من مشروع Tanzil عبر Al-Quran Cloud API. التفسير الميسر: مجمع الملك فهد لطباعة المصحف الشريف. الأذكار: حصن المسلم (hisnmuslim.com)، وفضلها وتخريجها من Seen-Arabic (رخصة MIT). ترتيب أسطر الصفحات: quran-qcf4 (Mohamad Hajj Rabee، رخصة MIT) عبر quran-registry.','Quran: Uthmani text from Tanzil via Al-Quran Cloud API. Tafsir: King Fahd Complex. Adhkar: Hisn al-Muslim (hisnmuslim.com). Page line layout: quran-qcf4 (Mohamad Hajj Rabee, MIT) via quran-registry.'))}</div>
- <p class="mute ctr" style="font-size:13px;margin-top:18px">أثر – ATHAR • ${tr('نسخة تجريبية v139','Test build v139')}</p></div>`;
+ <p class="mute ctr" style="font-size:13px;margin-top:18px">أثر – ATHAR • ${tr('نسخة تجريبية v140','Test build v140')}</p></div>`;
  const go1=(s,f)=>{const e=$(s);if(e)e.onclick=f},pv=()=>pfPv(k);pv();
  go1('#pEng',engSheet);go1('#pPr',wAlerts);go1('#pRec',arToggle);go1('#pExp',exportData);go1('#pImp',importData);if(k==='tafsir')tfList();
  go1('#pRecX',()=>confirmBox(tr('حذف كل التسجيلات الصوتية من هذا الجهاز؟ جلساتك ونتائجها تبقى.','Delete all recordings on this device? Your sessions stay.'),async()=>{await arClear();S.sessions.forEach(x=>delete x.au);save();vPrefs();toast(tr('حُذفت التسجيلات','Recordings deleted'))}));
@@ -4093,12 +4110,15 @@ function webSpeech(){const R=window.SpeechRecognition||window.webkitSpeechRecogn
  return {start(){want=true;mk();r.start();return Promise.resolve()},stop(){want=false;try{if(r)r.stop()}catch(e){}return Promise.resolve()},onFinal(f){fin=f},onPartial(f){par=f},onState(f){st=f}}}
 function wireDict(d){DICT=d;try{DICT.onFinal(({text,confidence,alts})=>handleText(text||'',confidence,alts));DICT.onPartial(({text})=>partialText(text||''));DICT.onState(({state,reason})=>{if(state==='idle')rcIdle(reason)})}catch(e){}const n=$('#rnoDict');if(n)n.hidden=true}
 function initWebSpeech(){const w=webSpeech();if(w)wireDict(w)}
-if('serviceWorker' in navigator){const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!reloaded){reloaded=true;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}))}
+if('serviceWorker' in navigator){const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!reloaded){reloaded=true;try{if(!document.getElementById('splash'))sessionStorage.setItem('athar.noent','1')}catch(e){}location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}))}
 
 /* ===== البدء ===== */
 /* v94: حركة الضغط تظهر حتى مع اللمسة السريعة (سفاري الآيفون لا يُظهر :active وحده) */
 applyPrefs();
-fetch('../quran.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(async j=>{Q=j;await lnP;prepQuran();if(!location.hash&&helloNew())history.replaceState(null,'','#signin');route();loadHafs();loadTj();const sp=$('#splash');ENT.then(()=>{sp.style.opacity=0;setTimeout(()=>sp.remove(),500)})})
+const ENT1=(!location.hash||location.hash==='#signin')&&helloNew(),ENTP=ENT1?null:ENT(),entEnd=p=>{const sp=$('#splash');if(sp)p.then(()=>{sp.style.opacity=0;setTimeout(()=>sp.remove(),500)})};
+/* أول مرة: صفحة الدخول أولاً والدخلة تنتظر خلفها، و entGo تشغّلها بعد ما يخلص التسجيل */
+let entWait=false;const entGo=()=>{if(!entWait)return;entWait=false;const sp=$('#splash');sp.style.display='';void sp.offsetWidth;sp.style.opacity=1;entEnd(ENT())};
+fetch('../quran.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(async j=>{Q=j;await lnP;prepQuran();if(ENT1)history.replaceState(null,'','#signin');route();loadHafs();loadTj();if(ENTP)entEnd(ENTP);else{entWait=true;const sp=$('#splash');sp.style.opacity=0;setTimeout(()=>{if(entWait)sp.style.display='none'},500)}})
  .catch(()=>{$('#splash').remove();$('#view').innerHTML=`<div class="load">${tr('تعذّر تحميل المصحف. أعد تحميل الصفحة.','Could not load the Quran. Reload.')}</div>`});
 (async()=>{try{if(!window.claude||!window.claude.use){initWebSpeech();return}
  const [db,user,dict]=await Promise.all([claude.use('db').catch(()=>null),claude.use('user').catch(()=>null),claude.use('dictation').catch(()=>null)]);
