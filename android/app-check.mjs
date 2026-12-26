@@ -13,7 +13,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // A stuck emulator must not eat the whole hour: each command gets 45 s, and five stuck commands in a row stop the test with a clear reason
 let stuck = 0, giveUp = false;
 const sh = c => { try { const r = execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 45000, maxBuffer: 1 << 28 }).trim(); stuck = 0; return r; } catch (e) { if (e.code === 'ETIMEDOUT' && ++stuck >= 5 && !giveUp) { giveUp = true; throw new Error('the emulator stopped answering'); } return ((e.stdout || '') + (e.stderr || '')).trim(); } };
-const adb = c => sh('adb ' + c);
+const adb = c => { const r = sh('adb ' + c); if (/device '[^']*' not found|no devices\/emulators found|- waiting for device -/.test(r)) died(); return r; };
+// The emulator itself can stop (it is a program on the test computer). That says nothing about the app: the test ends at once and the workflow starts a fresh emulator.
+let dead = false;
+const died = () => { if (dead) return; dead = true; fs.writeFileSync(`${dir}/emulator-died`, fs.readFileSync(`${dir}/stage.txt`, 'utf8') + ' ' + lastPage); throw new Error('the emulator itself stopped at: ' + lastPage); };
+let lastPage = 'start', hung = 0;
 const stage = s => { fs.writeFileSync(`${dir}/stage.txt`, s); console.log('== ' + s); };
 const check = (name, pass, detail = '', kind = 'app') => {
   const v = pass ? 'PASS' : kind === 'info' ? 'INFO' : 'FAIL';
@@ -53,8 +57,8 @@ async function connect() {
   await call('Runtime.enable'); await call('Log.enable'); await call('Page.enable');
   return pg.url;
 }
-const call = (method, params = {}) => new Promise(r => { const i = ++n; waitIds.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); setTimeout(() => { if (waitIds.has(i)) { waitIds.delete(i); r({}); } }, 30000); });
-const ev = async e => { const r = await call('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); return r.result && r.result.result ? r.result.result.value : undefined; };
+const call = (method, params = {}) => new Promise(r => { const i = ++n; waitIds.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); setTimeout(() => { if (waitIds.has(i)) { waitIds.delete(i); hung++; r({}); } }, 30000); });
+const ev = async e => { const m = e.match(/location\.hash='(#\w+)'/); if (m) lastPage = m[1]; const h = hung; const r = await call('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); if (hung > h && !dead) adb('get-state'); return r.result && r.result.result ? r.result.result.value : undefined; };
 // The same, run as if the person tapped (Android's back button ignores page moves that no tap caused)
 const evg = async e => { const r = await call('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true, userGesture: true }); return r.result && r.result.result ? r.result.result.value : undefined; };
 const shot = async f => { const r = await call('Page.captureScreenshot', { format: 'png' }); if (r.result) fs.writeFileSync(`${dir}/${f}.png`, Buffer.from(r.result.data, 'base64')); };
@@ -92,7 +96,9 @@ try {
   const here = await ev('location.href') || url;
   check('the page comes from inside the APK, not the website', here.startsWith(START), here.replace(/#.*/, ''));
   const browsersAfter = ['com.android.chrome', 'com.google.android.apps.chrome'].filter(p => /^\d+/.test(adb(`shell pidof ${p}`)));
-  check('no browser was opened', browsersAfter.length <= browsersBefore.length, browsersAfter.length ? 'running: ' + browsersAfter.join(',') : 'no browser running');
+  // Android itself may start Chrome's process in the background on a new phone; what matters is that no browser window opened
+  check('no browser was opened', !/(ActivityRecord|topResumedActivity)[^\n]*com\.(google\.)?android\.(apps\.)?chrome/.test(adb('shell dumpsys activity activities')), `browser processes before ${browsersBefore.length}, after ${browsersAfter.length}`);
+  check('test setup: 3D drawing is off on this emulator', !await ev(`!!document.createElement('canvas').getContext('webgl')`), '', 'info');
 
   // First opening ever: sign-in page, then "without an account", then the entry (seven pictures), then home
   stage('sign-in then the entry');
@@ -101,8 +107,8 @@ try {
   check('the first opening shows the sign-in page', await ev(`location.hash==='#signin'&&!!document.querySelector('#sgH')&&document.querySelector('#splash').style.display==='none'`) === true);
   phone('0-signin');
   await evg(`document.querySelector('#sgH').click()`); await sleep(800);
-  await evg(`document.querySelector('#sgG').click()`); await sleep(4500);
-  const run = await ev(`(()=>{const s=document.querySelector('#splash');return s?[s.style.display,s.getAnimations({subtree:true}).filter(a=>a.playState==='running').length,[...s.querySelectorAll('img')].filter(i=>i.naturalWidth>100).length]:null})()`);
+  // Watched from the tap itself: the still entry is short
+  const run = await evg(`(async()=>{document.querySelector('#sgG').click();let last=null;for(let i=0;i<80;i++){const s=document.querySelector('#splash');if(s){last=[s.style.display,0,[...s.querySelectorAll('img')].filter(i=>i.naturalWidth>100).length];if(last[0]===''&&last[2]>=1)return last}await new Promise(r=>setTimeout(r,100))}return last})()`);
   phone('0-entry');
   check('the entry shows after sign-in (still picture; the moving one is tried last)', !!run && run[0] === '' && run[2] >= 1, JSON.stringify(run));
   for (let i = 0; i < 30 && await ev(`!!document.querySelector('#splash')`); i++) await sleep(1000);
@@ -301,6 +307,8 @@ try {
   check('no JavaScript errors in the app', !errs.length, errs.length ? errs.length + ' errors (page.log)' : '');
   stage('done');
 } catch (e) {
+  if (giveUp) fs.writeFileSync(`${dir}/emulator-died`, lastPage);
+  dead = true;
   check('test run', false, String(e && e.message || e));
   phone('fail');
   fs.writeFileSync(`${dir}/logcat.txt`, adb('logcat -d -b main,system,crash,events'));

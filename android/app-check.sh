@@ -27,13 +27,20 @@ for p in RECORD_AUDIO ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICAT
 # The emulator has no graphics card: the moving entry froze the whole device in run 110.
 # So the checks run with animations off (the app answers with a still picture) and the moving entry is tried alone at the end.
 adb shell settings put global animator_duration_scale 0
+# In run 112 the emulator itself stopped on the worship page, whose moving sky is drawn in 3D (WebGL). Without 3D the app
+# shows its own still sky picture. The moving sky is tried alone at the end, as information.
+adb shell "echo '_ --disable-3d-apis' > /data/local/tmp/webview-command-line"
+adb shell chmod 644 /data/local/tmp/webview-command-line
+rm -f android-check/emulator-died
 
 stage "run the checks"
 RC=0
 PKG="$PKG" timeout 1500 node android/app-check.mjs || RC=1
+if [ -f android-check/emulator-died ]; then echo "::warning title=emulator::the emulator itself stopped at: $(cat android-check/emulator-died)"; exit 1; fi
 # The adhan checks run even when a check above failed, so one problem does not hide another
 PKG="$PKG" timeout 900 node android/adhan-check.mjs || RC=1
 stage "the moving entry (information only: a software-drawn emulator may freeze on it)"
+adb shell rm -f /data/local/tmp/webview-command-line || true
 PKG="$PKG" timeout 240 node android/entry-check.mjs || echo "::warning title=moving entry::not shown on this emulator (no graphics card). It must be looked at on a real phone."
 if [ "$RC" = 0 ]; then echo done > android-check/stage.txt; else echo "see the run summary" > android-check/stage.txt; fi
 exit $RC
