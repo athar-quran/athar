@@ -1,32 +1,32 @@
 plugins { id 'com.android.application' }
 
 // المعرّف مؤقت: لا يمكن تغييره بعد أول رفع على Google Play، ويحتاج تأكيد صاحب المشروع
-def appId = 'io.github.eyad0566991978_ops.athar'
+def appId = 'io.github.athar_quran.athar'
 
 android {
-    namespace = 'io.github.eyad0566991978_ops.athar'
+    namespace = 'io.github.athar_quran.athar'
     compileSdk = 36
     defaultConfig {
         applicationId = appId
         minSdk = 24
         targetSdk = 36
-        versionCode = 22
+        versionCode = 140
         versionName = '1.0.0'
     }
     flavorDimensions = ['env']
     productFlavors {
         production {
             dimension = 'env'
-            manifestPlaceholders = [host: 'eyad0566991978-ops.github.io', path: '/athar/']
+            manifestPlaceholders = [host: 'athar-quran.github.io', path: '/athar/']
             resValue 'string', 'app_name', 'أثر'
-            resValue 'string', 'launch_url', 'https://eyad0566991978-ops.github.io/athar/'
+            resValue 'string', 'launch_url', 'https://athar-quran.github.io/athar/'
         }
         // النسخة التجريبية: تطبيق مستقل. ملفات التطبيق كلها داخل الـ APK (src/development/assets/www)
         // وبتنفتح بـ WebView داخلي من عنوان محلي، مش من الموقع ولا من Chrome. الإنترنت بس للصوت والخطوط.
         development {
             dimension = 'env'
             applicationIdSuffix = '.dev'
-            versionNameSuffix = '-v54'
+            versionNameSuffix = '-v140'
             resValue 'string', 'app_name', 'أثر تجريبي'
             resValue 'string', 'launch_url', 'https://appassets.androidplatform.net/assets/www/index.html'
         }
