@@ -1104,6 +1104,13 @@ html #auRoot .pb-asz button,html #auRoot .pb-asz span.f{width:100%;height:42px;m
 .ixv{flex:none;width:9px;height:9px;border:solid var(--mute);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);margin-inline:6px 4px;opacity:.7}.ixv.o{transform:translateY(2px) rotate(225deg)}
 .ixz{--k:color-mix(in srgb,var(--ink) 34%,transparent);--a:linear-gradient(135deg,var(--k) 50%,transparent 50%) 0 0/50% 50% no-repeat;--b:linear-gradient(45deg,var(--k) 50%,transparent 50%) 0 100%/50% 50% no-repeat;--c:linear-gradient(-45deg,var(--k) 50%,transparent 50%) 100% 100%/50% 50% no-repeat;--d:linear-gradient(-135deg,var(--k) 50%,transparent 50%) 100% 0/50% 50% no-repeat;position:relative;flex:none;width:28px;height:28px;margin-inline:4px 8px;border-radius:5px;display:grid;place-items:center;font-style:normal}.ixz::before{content:"";position:absolute;inset:3px;border-radius:4px;background:var(--card2);transform:rotate(45deg)}.ixz b{position:relative;font-size:13px;font-weight:700}.z1{background:var(--a)}.z2{background:var(--a),var(--b)}.z3{background:var(--a),var(--b),var(--c)}.z4{background:var(--a),var(--b),var(--c),var(--d)}
 @media(max-width:360px){.ixq{font-size:16.5px}.ixn{min-width:92px}.ixn span{font-size:28px}.ixtb .pill{padding-inline:8px;font-size:13px}.ixa .n{width:40px}.ixo{gap:2px}.ixo button{gap:5px}.ixo svg{width:18px}.ixo #ixSort svg{width:14px}.ixo small{font-size:10.5px}.ixo b{font-size:11.5px}}
+/* v180: الشريط العلوي للمصحف بشكل التطبيق (زجاج أسود وحافة ذهبية). المقاسات كما هي حتى لا تتغير سطور الصفحة */
+.mbar{--ig:linear-gradient(180deg,#222327,#17181c 60%,#121215);--ie:linear-gradient(90deg,#5d5038,#b39a69 50%,#5d5038);--iw:radial-gradient(60% 70% at 50% 100%,#c9a86338,transparent);--it:#e6c98b;gap:5px;border-bottom-color:transparent;background-image:linear-gradient(90deg,transparent,#c9a86399 50%,transparent);background-size:100% 1px;background-position:0 100%;background-repeat:no-repeat;background-origin:border-box;background-clip:border-box}
+:root[data-theme=light] .mbar{--ig:linear-gradient(180deg,#fff,#fbf8f0);--ie:linear-gradient(90deg,#e2d6b8,#b8913a 50%,#e2d6b8);--iw:radial-gradient(60% 70% at 50% 100%,#c9a86338,transparent);--it:#8a6717}
+.mbar>.ic{border:1px solid transparent;border-radius:50%;background:var(--iw) padding-box,var(--ig) padding-box,var(--ie) border-box;color:var(--it)}.mbar>.ic svg{width:19px;height:19px}
+.mbar .minfo{border:1px solid transparent;border-radius:18px;background:var(--iw) padding-box,var(--ig) padding-box,var(--ie) border-box}
+.mbar .minfo b{color:var(--it)}.mbar .minfo .ic{color:var(--it);opacity:.85}.mbar .minfo .ic.on{opacity:1}
+@media(max-width:350px){.mbar{gap:3px}.mbar .minfo>button:first-child{padding-inline:10px 0}.mbar .minfo .ic{width:32px}}
 /* v177: الفهرس بشكل التطبيق (v179: ومعه الأجزاء والأحزاب والقائمة العليا): بطاقات زجاج أسود بحافة ذهبية، والرقم ذهبي بلا دائرة (بطلب إياد)، والاسم المخطوط ذهبي */
 .ixw{--ig:linear-gradient(180deg,#222327,#17181c 60%,#121215);--ie:linear-gradient(90deg,#5d5038,#8d7852 50%,#5d5038);--io:linear-gradient(90deg,#9c855c,#f0d592 50%,#9c855c);--iw:radial-gradient(60% 70% at 50% 100%,#c9a8633d,transparent);--it:#e6c98b}.ixsu{border:0;border-radius:0;padding:0 1px 6px}
 :root[data-theme=light] .ixw{--ig:linear-gradient(180deg,#fff,#fbf8f0);--ie:linear-gradient(90deg,#e2d6b8,#cdb67f 50%,#e2d6b8);--io:linear-gradient(90deg,#b8913a,#a8801f 50%,#b8913a);--iw:radial-gradient(60% 70% at 50% 100%,#c9a86340,transparent);--it:#8a6717}
@@ -1495,17 +1502,30 @@ const L=Math.log,
  zoom=curve([[0,L(1.19)],[.48,L(1.42)],[1.08,L(5.2)],[1.58,L(16.5)],[2.07,L(47)]]),
  // القبة كاملة، ثم بابها، ثم الداخل: رقم واحد متصل
  fly =curve([[1.85,L(4.92)],[2.25,L(5.12)],[2.6,L(6.3)],[3.08,L(20)],[3.5,L(37)],[3.86,L(80)],[4.2,L(150)]]),
- foc =curve([[0,.20],[.48,.18],[1.15,.0],[1.85,-.02],[2.05,-.13],[5,-.13]]);
+ foc =curve([[0,.20],[.48,.18],[1.15,.0],[1.85,-.02],[2.05,-.13],[5,-.13]]),foc5=curve([[0,.20],[.48,.18],[1.15,.0],[5,.0]]);
 // مقاس القبة من الداخل = مقاس الدخلة رقم 8: الصورة كاملة بارتفاع الشاشة × 1.035
 const arc=curve([[.5,L(.17)],[.8,L(.30)],[1.08,L(.64)],[1.3,L(1.12)],[1.58,L(1.98)],[2.07,L(5.3)]]);
 function state(t){const IN=1.035*cv.height/cv.width/1.7778,s1=Math.exp(zoom(t)),s2=s1*.2114,s4=Math.exp(fly(t)),s5=s4*.2856,mH=ss(1.88,2.02,t),e=.012,f=mH<.5?zoom:fly;
-  const sp=(f(t+e)-f(t-e))/(2*e),sF=s5*.2168,sP=sF*.3045,k=ss(2.42,2.98,t);
-  const doorY=(foc(t)+.3713*Math.min(s5,1.7))*(1-k),domeY=t<2.42?foc(t):doorY-.3713*s5,fy=t<2.42?domeY:doorY+(domeY-doorY)*(1-k);
+  const cm=D5?ss(.95,1.2,t):0,sp=(f(t+e)-f(t-e))/(2*e)*(D5?VT(t):1),sF=s5*.2168,sP=sF*.3045,k=ss(2.42,2.98,t);
+  const doorY=(foc(t)+.3713*Math.min(s5,1.7))*(1-k),domeY=D5?foc5(t)-.3713*s5:t<2.42?foc(t):doorY-.3713*s5,fy=D5?foc5(t):t<2.42?domeY:doorY+(domeY-doorY)*(1-k);
   const g=(c,w,a)=>a*Math.exp(-(((t-c)/w)**2));
   return{t,fy,ry_:domeY+.3713*s5-fy,s1,s2,s3:Math.max(Math.exp(arc(t)),s2*.52),s4,s5,sF,sP,s6:IN*(1-Math.exp(-sP*3.2/IN)),
-   open_:ss(.54,1.08,t),op2:ss(3.22,3.86,t),blur:cl((sp-1.1)*.022,0,.17)*(1-ss(3.95,4.15,t)),
+   open_:ss(.54,1.08,t),op2:ss(3.22,3.86,t),blur:cl((sp-1.1)*(.022-.016*cm),0,.17-.14*cm)*(1-ss(3.95,4.15,t)),
    flash:Math.max(t<1.95?g(1.95,.12,.74):g(1.95,.16,.74),g(3.74,.18,.16)),
    mH,mB:ss(.76,.96,t),lit:ss(-.14,.62,t)}}
+/* إيقاع دخلة الـ5 ثواني: باب العمود بسرعته، ثم الدرج وقبة الصخرة بسرعة واحدة هادئة، ثم وقت البسملة */
+let M=t=>t,VT=()=>1;
+function pace(D){const N=960,E=4.8,h=E/N,J=Math.round(3.9/h),X=.9,r=[],c=[],w=[],A=[0];let a=0,b=0;
+ for(let i=0;i<=N;i++){const T=i*h,f=T<1.95?zoom:fly;r[i]=(f(T+.01)-f(T-.01))/.02}
+ for(let i=0;i<=J;i++){const T=i*h;let s=0,n=0;for(let j=-36;j<=36;j++){const q=Math.min(N,Math.max(0,i+j)),g=Math.exp(-((j/18)**2));s+=r[q]*g;n+=g}
+  const S=ss(.95,1.2,T);w[i]=(1-S)*h;c[i]=S*h*(s/n+.3+.6*Math.exp(-(((T-2.28)/.28)**2)));if(i){a+=w[i];b+=c[i]}}
+ const K=(D-X-a)/b;
+ for(let i=0;i<=J;i++)w[i]+=K*c[i];
+ for(let i=J+1;i<=N;i++)w[i]=(i*h<4.08?.45:1.16)*X/(N-J);
+ for(let i=1;i<=N;i++)A[i]=A[i-1]+w[i];const Q=D/A[N];
+ M=t=>{const a=Math.min(D,Math.max(0,t))/Q;let l=0,u=N;while(u-l>1){const m=(l+u)>>1;A[m]<=a?l=m:u=m}return (l+(a-A[l])/(A[u]-A[l]))*h};
+ VT=T=>h/(Q*w[Math.min(N,Math.max(1,Math.round(T/h)))])}
+pace(5);
 const NAMES=['t','fy','s1','s2','s3','s4','s5','open_','blur','flash','mH','mB','lit','ry_','sF','sP','s6','op2'];
  /* نسخة 3 ثواني: نفس المشاهد بسرعة متساوية، ثم وقفة قصيرة على البسملة */
 const W3=t=>t<2.6?.25+t*4.37/2.6:Math.min(5,4.62+(t-2.6)*.95);
@@ -1538,13 +1558,13 @@ const W3=t=>t<2.6?.25+t*4.37/2.6:Math.min(5,4.62+(t-2.6)*.95);
   bs.style.cssText=`width:${w*.448}px;transform:translate(${w*(.276-.5)}px,${H*1.035*(.375-.5)}px)`;logo.style.cssText='';SP.classList.add('still');await wait(2200)}
  /* نحرّر ذاكرة الرسم فور انتهاء الدخلة */
  function free(){PR=null;if(!gl)return;const x=gl.getExtension('WEBGL_lose_context');if(x)x.loseContext();cv.remove();gl=null}
- function reset(d){SP.classList.remove('still');SP.classList.toggle('dk',d===5);bs.style.cssText=logo.style.cssText=''}
+ function reset(d){D5=d===5;SP.classList.remove('still');SP.classList.toggle('dk',d===5);bs.style.cssText=logo.style.cssText=''}
  function show(d,ok){let t=0,last=0,slow=0,n=0;const f=now=>{if(!gl)return;
    if(gl.isContextLost())return ok();
    /* لو انشغل الجهاز لحظة تقف الحركة وتكمل من مكانها، ولا تقفز */
    if(last){const g=now-last;t+=Math.min(g,120)/1000;if(n++<200&&g>60)slow++}last=now;t=Math.min(d,t);
    if(slow>=8&&scale>.55){scale*=.75;slow=0;size()}
-   draw(d===5?t:W3(t));if(t<d)requestAnimationFrame(f);else ok()};requestAnimationFrame(f)}
+   draw(d===5?M(t):W3(t));if(t<d)requestAnimationFrame(f);else ok()};requestAnimationFrame(f)}
  addEventListener('resize',()=>{if(gl&&cv.isConnected&&U)size()});
  /* ready: وعد ينتهي عندما يجهز التطبيق خلف الدخلة، حتى لا يقطّع التحميل حركتها. ننتظره 2.5 ثانية على الأكثر */
  const E=(d,ready)=>new Promise(ok=>{
