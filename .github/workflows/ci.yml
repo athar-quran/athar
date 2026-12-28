@@ -140,7 +140,7 @@ jobs:
           Copy-Item quran.json, tafsir.json, hafs.json, adhkar.json web/
           Copy-Item sw.js, manifest.json mobile/
           $www = 'android/app/src/development/assets/www'
-          ./tools/build_mobile.ps1 -CacheVersion 175 -NoHadith -Out $www
+          ./tools/build_mobile.ps1 -CacheVersion 179 -NoHadith -Out $www
           Copy-Item icon-*.png, manifest.json $www
           Get-ChildItem $www -File | ForEach-Object { "$($_.Name) $($_.Length)" }
       - name: Lint and test APK
@@ -243,4 +243,4 @@ jobs:
         run: |
           mv "$(find apk -name '*.apk' | head -1)" athar.apk
           sha256sum athar.apk
-          gh release create "apk-175-${{ github.run_number }}" athar.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "ATHAR Android test v175" --notes "Test version for Android phones."
+          gh release create "apk-179-${{ github.run_number }}" athar.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "ATHAR Android test v179" --notes "Test version for Android phones."
