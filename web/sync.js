@@ -25,14 +25,14 @@ function toRecords(S){const R=new Map(),put=(c,id,d)=>R.set(c+'/'+id,d);
  for(const k in S.bdg||{})put('badges',k,{t:S.bdg[k]});
  for(const x of S.memLog)put('memlog',x.ts+'-'+x.s,x);
  for(const k in S.wr.d)put('worship',k,S.wr.d[k]);
- const{d,loc,ct,...wr}=S.wr;put('settings','app',S.prefs);put('settings','reading',{last:S.last,recent:S.recent});put('settings','plan',S.plan);put('settings','worship',wr);put('settings','groups',{ids:S.groups});if(S.audio)put('settings','audio',S.audio);
+ const{d,loc,ct,...wr}=S.wr;put('settings','app',S.prefs);put('settings','reading',{last:S.last,recent:S.recent});put('settings','plan',S.plan);put('settings','worship',wr);put('settings','groups',{ids:S.groups});put('settings','azkar',{ids:S.azf||[]});if(S.audio)put('settings','audio',S.audio);
  return R}
 /* سجلات ← حالة خام. تمر بعدها على merge() في التطبيق لفحص كل حقل */
-function fromRecords(R,S){const o={v:1,updatedAt:S.updatedAt,prefs:S.prefs,last:S.last,recent:S.recent,plan:S.plan,groups:S.groups,audio:S.audio,dls:S.dls,sh:S.sh,test:S.test,marks:[],sessions:[],goals:[],mem:{},review:{},prog:{r:{},l:{}},errs:{},bdg:null,memLog:[],wr:{...S.wr,d:{}}};if(!o.audio)delete o.audio;if(!o.dls)delete o.dls;
+function fromRecords(R,S){const o={v:1,updatedAt:S.updatedAt,prefs:S.prefs,last:S.last,recent:S.recent,plan:S.plan,groups:S.groups,azf:S.azf||[],hd:S.hd,audio:S.audio,dls:S.dls,sh:S.sh,test:S.test,marks:[],sessions:[],goals:[],mem:{},review:{},prog:{r:{},l:{}},errs:{},bdg:null,memLog:[],wr:{...S.wr,d:{}}};if(!o.audio)delete o.audio;if(!o.dls)delete o.dls;
  for(const[p,d]of R){const i=p.indexOf('/'),c=p.slice(0,i),id=p.slice(i+1);if(!isObj(d))continue;
   if(c==='sessions')o.sessions.push(d);else if(c==='goals')o.goals.push(d);else if(c==='bookmarks')o.marks.push(d.s+':'+d.a);else if(c==='progress'){for(const w of ['r','l'])if((d[w]||[]).length)o.prog[w][id]=d[w];if((d.mem||[]).length)o.mem[id]=d.mem;if(d.rev)o.review[id]=d.rev}
   else if(c==='mistakes')o.errs[id]=d.m;else if(c==='badges')(o.bdg||(o.bdg={}))[id]=d.t;else if(c==='memlog')o.memLog.push(d);else if(c==='worship')o.wr.d[id]=d;
-  else if(c==='settings'){if(id==='app')o.prefs=d;else if(id==='reading'){o.last=d.last;o.recent=d.recent}else if(id==='plan')o.plan=d;else if(id==='worship')o.wr={...d,d:o.wr.d,loc:S.wr.loc,ct:S.wr.ct};else if(id==='groups')o.groups=d.ids;else if(id==='audio')o.audio=d}}
+  else if(c==='settings'){if(id==='app')o.prefs=d;else if(id==='reading'){o.last=d.last;o.recent=d.recent}else if(id==='plan')o.plan=d;else if(id==='worship')o.wr={...d,d:o.wr.d,loc:S.wr.loc,ct:S.wr.ct};else if(id==='groups')o.groups=d.ids;else if(id==='azkar')o.azf=d.ids;else if(id==='audio')o.audio=d}}
  o.sessions.sort((a,b)=>a.start-b.start);o.memLog.sort((a,b)=>a.ts-b.ts);o.goals.sort((a,b)=>(a.created||0)-(b.created||0));return o}
 /* db: واجهة Firestore. get/set: قراءة حالة التطبيق وتطبيقها. mem: تخزين base على الجهاز. stamp: وقت الخادم */
 function makeSync({db,uid,get,set,mem,stamp,ts=x=>x,now=Date.now,page=300,chunk=40}){
@@ -41,7 +41,7 @@ function makeSync({db,uid,get,set,mem,stamp,ts=x=>x,now=Date.now,page=300,chunk=
  const parse=s=>s===undefined?undefined:s===''?null:JSON.parse(s);/* '' = محذوف */
  const isSes=p=>p.startsWith('sessions/');
  /* أول دخول من جهاز: إعدادات الحساب تغلب إعدادات الجهاز، وما سواها يُدمج */
- const join3=(p,b,l,r,ln)=>b===undefined&&p.startsWith('settings/')&&p!=='settings/groups'?r:merge3(b===null?undefined:b,l,r,ln,setsOf(p));
+ const join3=(p,b,l,r,ln)=>b===undefined&&p.startsWith('settings/')&&p!=='settings/groups'&&p!=='settings/azkar'?r:merge3(b===null?undefined:b,l,r,ln,setsOf(p));
  /* سجلات تغيّرت على هذا الجهاز منذ آخر اتفاق */
  const dirty=()=>{const R=toRecords(get()),out=[];for(const[p,d]of R){const b=m.base[p];if(b===undefined||b===''||b!==canon(d))out.push([p,d])}
   for(const p in m.base)if(m.base[p]!==''&&!R.has(p)&&!isSes(p)&&!p.startsWith('settings/'))out.push([p,null]);return out};
