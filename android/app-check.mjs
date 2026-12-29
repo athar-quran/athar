@@ -233,6 +233,10 @@ try {
   const au = await ev(`new Promise(ok=>{const a=new Audio('https://cdn.islamic.network/quran/audio/128/ar.alafasy/1.mp3');a.muted=true;let t=setTimeout(()=>ok('loaded:'+a.readyState+' time:'+a.currentTime.toFixed(1)),12000);a.onerror=()=>{clearTimeout(t);ok('error:'+(a.error&&a.error.code))};a.play().catch(e=>ok('play:'+e.name))})`);
   check('reciter audio loads from the internet', /^loaded:[1-4]/.test(String(au)), String(au), /^loaded:[1-4]/.test(String(au)) ? 'app' : 'info');
 
+  // The account library is inside the APK and Google's server answers it: a made-up account must be refused by the server
+  const acc = await ev(`(async()=>{for(let i=0;i<20&&!(window.firebase&&firebase.apps.length);i++)await new Promise(r=>setTimeout(r,500));if(!window.firebase||!firebase.apps.length)return 'library missing';try{await firebase.auth().signInWithEmailAndPassword('nobody@example.com','not-a-real-one');return 'signed in?!'}catch(e){return e.code}})()`);
+  check('the account server answers the app', /invalid-credential|invalid-login|user-not-found|wrong-password/.test(String(acc)), String(acc), /network|too-many/.test(String(acc)) ? 'info' : 'app');
+
   stage('data stays after closing');
   await ensureApp();
   await ev(`localStorage.setItem('athar-android-check','kept')`);
