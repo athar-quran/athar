@@ -1,11 +1,11 @@
 rules_version = '2';
-// تُختبر آلياً على محاكي Firebase (tests/rules.test.mjs) مع كل تعديل. لم تُنشر بعد على مشروع حقيقي.
+// تُختبر آلياً على محاكي Firebase (tests/rules.test.mjs) مع كل تعديل. نُشرت على athar-quran-79bcb في 29-12-2026.
 // كل مستخدم يصل إلى وثائقه فقط، وأي مسار غير مذكور هنا ممنوع تلقائياً.
 service cloud.firestore {
   match /databases/{db}/documents {
     function owner(uid) {
       return request.auth != null && request.auth.uid == uid
-        && request.auth.token.firebase.sign_in_provider == 'google.com';
+        && request.auth.token.firebase.sign_in_provider in ['google.com', 'password'];
     }
     // الاسم والبريد والصورة والتواريخ
     function profileOk() {
@@ -42,7 +42,8 @@ service cloud.firestore {
       match /badges/{id}    { allow read, delete: if owner(uid); allow create, update: if owner(uid) && rec() && (gone() || (id.matches('^[a-z0-9]{1,8}$') && val().keys().hasOnly(['t']) && count(val().t))); }
       match /memlog/{id}    { allow read, delete: if owner(uid); allow create, update: if owner(uid) && rec() && (gone() || (id.matches('^[0-9]{1,16}-[0-9]{1,3}$') && val().keys().hasOnly(['ts', 's', 'n', 'pages']) && count(val().ts) && between(val().s, 1, 114))); }
       match /worship/{id}   { allow read, delete: if owner(uid); allow create, update: if owner(uid) && rec() && (gone() || worshipOk(id, val())); }
-      match /settings/{id}  { allow read, delete: if owner(uid); allow create, update: if owner(uid) && rec() && id in ['app', 'reading', 'plan', 'worship', 'groups', 'audio'] && val().size() <= 40
+      match /settings/{id}  { allow read, delete: if owner(uid); allow create, update: if owner(uid) && rec() && id in ['app', 'reading', 'plan', 'worship', 'groups', 'azkar', 'audio'] && val().size() <= 80
+                                && (id != 'azkar' || (val().keys().hasOnly(['ids']) && val().ids is list && val().ids.size() <= 80))
                                 && (id != 'groups' || (val().keys().hasOnly(['ids']) && val().ids is list && val().ids.size() <= 30)); }
     }
 
@@ -63,13 +64,13 @@ service cloud.firestore {
     function optText(d, k, max) { return !(k in d) || (d[k] is string && d[k].size() <= max); }
     function sessionOk(id, d) {
       return id.matches('^[A-Za-z0-9]{1,16}$') && d.id == id && d.type in ['read', 'tasmee', 'off', 'listen']
-        && d.keys().hasOnly(['id', 'type', 'start', 'end', 'dur', 'surahs', 'cv', 'mem', 'hid', 'pages', 'ayahs', 's', 'from', 'to', 'wordsN', 'okN', 'ayahsN', 'pagesN', 'mistakes'])
+        && d.keys().hasOnly(['id', 'type', 'start', 'end', 'dur', 'surahs', 'cv', 'mem', 'hid', 'pages', 'ayahs', 's', 'from', 'to', 'wordsN', 'okN', 'ayahsN', 'pagesN', 'mistakes', 'notes', 'au', 'nd'])
         && count(d.start) && count(d.end) && between(d.dur, 0, 10000000)
-        && optList(d, 'surahs', 114) && optList(d, 'cv', 700) && optList(d, 'pages', 604) && optList(d, 'mistakes', 300);
+        && optList(d, 'surahs', 114) && optList(d, 'cv', 700) && optList(d, 'pages', 604) && optList(d, 'mistakes', 300) && optList(d, 'notes', 100);
     }
     function goalOk(id, d) {
       return id.matches('^[a-z0-9]{1,16}$') && d.id == id && d.status in ['active', 'completed', 'archived']
-        && d.keys().hasOnly(['id', 'v', 'status', 'created', 'name', 'act', 'rs', 'pu', 'pa', 'sch', 'days', 'end', 'start', 'opt', 'cyc', 'cn', 'kind', 'unit', 'amount', 'period'])
+        && d.keys().hasOnly(['id', 'v', 'status', 'created', 'name', 'act', 'rs', 'pu', 'pa', 'sch', 'days', 'end', 'start', 'opt', 'n', 'cyc', 'cn', 'kind', 'unit', 'amount', 'period'])
         && count(d.created) && optText(d, 'name', 60) && optText(d, 'start', 10) && optText(d, 'end', 10) && optList(d, 'rs', 10) && optList(d, 'days', 7);
     }
     function markOk(id, d) {
@@ -83,7 +84,7 @@ service cloud.firestore {
     }
     // ===== المجموعات =====
     function signed() {
-      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com';
+      return request.auth != null && request.auth.token.firebase.sign_in_provider in ['google.com', 'password'];
     }
     function gPath(g) { return /databases/$(db)/documents/groups/$(g); }
     function cPath(g, m, uid) { return /databases/$(db)/documents/groups/$(g)/months/$(m)/contrib/$(uid); }
@@ -127,7 +128,9 @@ service cloud.firestore {
       match /members/{uid} {
         allow get, list: if member(g);
         allow create: if signed() && uid == request.auth.uid
-          && request.resource.data.keys().hasOnly(['name', 'photo', 'role', 'joined', 'token'])
+          && request.resource.data.keys().hasOnly(['name', 'photo', 'role', 'joined', 'token', 'by'])
+          // by: العضو الذي أرسل رابط الدعوة
+          && (!('by' in request.resource.data) || (request.resource.data.by is string && request.resource.data.by.matches('^[A-Za-z0-9]{6,64}$') && request.resource.data.by != uid))
           && text(request.resource.data.name, 120)
           && request.resource.data.photo is string && request.resource.data.photo.size() <= 600
           && recent(request.resource.data.joined)
@@ -153,7 +156,9 @@ service cloud.firestore {
           allow get, list: if member(g);
           // شهر كامل = 2592000 ثانية. القيمة لا تنقص أبداً
           allow create, update: if member(g) && uid == request.auth.uid
-            && request.resource.data.keys().hasOnly(['sec', 'kh', 'at'])
+            && request.resource.data.keys().hasOnly(['sec', 'kh', 'pc', 'at'])
+            // pc: نسبة الختمة الجارية
+            && (!('pc' in request.resource.data) || between(request.resource.data.pc, 0, 99))
             && numsOk(request.resource.data)
             && request.resource.data.sec <= 2592000 && request.resource.data.kh <= 60
             && (resource == null || (request.resource.data.sec >= resource.data.sec
