@@ -115,9 +115,10 @@ jobs:
         run: |
           git fetch --depth 1 origin main
           rm -rf site web/art web/tafsir web/asr
-          mkdir -p site web/art web/tafsir web/asr web/adhan
+          mkdir -p site web/art web/tafsir web/asr web/adhan web/fb
           git archive FETCH_HEAD beta | tar -x -C site
           cp site/beta/art/* web/art/
+          cp site/beta/fb/*.js web/fb/
           cp site/beta/splash/*.jpg web/splash/
           cp site/beta/adhan/*.mp3 web/adhan/
           # the approved black and ivory icon, also for the launcher
@@ -140,7 +141,7 @@ jobs:
           Copy-Item quran.json, tafsir.json, hafs.json, adhkar.json web/
           Copy-Item sw.js, manifest.json mobile/
           $www = 'android/app/src/development/assets/www'
-          ./tools/build_mobile.ps1 -CacheVersion 182 -NoHadith -Out $www
+          ./tools/build_mobile.ps1 -CacheVersion 195 -NoHadith -Out $www -Firebase config/firebase.prod.json
           Copy-Item icon-*.png, manifest.json $www
           Get-ChildItem $www -File | ForEach-Object { "$($_.Name) $($_.Length)" }
       - name: Lint and test APK
@@ -243,4 +244,4 @@ jobs:
         run: |
           mv "$(find apk -name '*.apk' | head -1)" athar.apk
           sha256sum athar.apk
-          gh release create "apk-182-${{ github.run_number }}" athar.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "ATHAR Android test v182" --notes "Test version for Android phones."
+          gh release create "apk-195-${{ github.run_number }}" athar.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "ATHAR Android test v195" --notes "Test version for Android phones."
