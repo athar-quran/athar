@@ -69,7 +69,7 @@
   /* ---------- adhan at prayer times, also with the app closed (Adhan.java) ---------- */
   window.__atharApp.adhan = {
     set: o => N.adhanSet(JSON.stringify(o)), status: () => { try { return JSON.parse(N.adhanStatus()); } catch (e) { return {}; } },
-    test: v => N.adhanTest(String(v)), testIn: s => N.adhanTestIn(s | 0), stop: () => N.adhanStop(), pick: () => N.adhanPick(), open: w => N.adhanOpen(String(w))
+    test: v => N.adhanTest(String(v)), testIn: s => N.adhanTestIn(s | 0), stop: () => N.adhanStop(), put: (id, b, first, last) => N.adhanPut(String(id), b, !!first, !!last), del: id => N.adhanDel(String(id)), pick: () => N.adhanPick(), open: w => N.adhanOpen(String(w))
   };
   window.__atharAdhan = what => dispatchEvent(new CustomEvent('athar-adhan', { detail: what || '' }));
 
