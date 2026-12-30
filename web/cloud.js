@@ -2,8 +2,8 @@
    تضيفه أداة البناء فقط عند وجود إعدادات Firebase. مفتاح apiKey للويب معرّف علني وليس سراً، والحماية في firestore.rules. */
 const FBC=/*FIREBASE_CONFIG*/null,TERMS_V='2026-12-17',SMEM='athar.sync';
 let FAPP=null,FU=null,SYNC=null,cState='load',cErr='',cLast=0,cTimer=null,cBusy=false;
-/* الدخول بحساب Google يظهر فقط بعد تفعيله في المشروع: "google":true في ملف الإعدادات */
-const cGOn=!!(FBC&&(FBC.google||FBC.emulator));
+/* الدخول بحساب Google يظهر فقط بعد تفعيله في المشروع: "google":true في ملف الإعدادات. ولا يظهر داخل تطبيق أندرويد: Google يمنع نافذة دخوله داخل WebView */
+const cGOn=!!(FBC&&(FBC.google||FBC.emulator)&&!window.AtharNative);
 const cLib=f=>new Promise((res,rej)=>{const s=document.createElement('script');s.src='fb/'+f;s.onload=res;s.onerror=()=>{s.remove();rej(new Error('network'))};document.head.append(s)});
 const cMem={load(){try{return JSON.parse(localStorage.getItem(SMEM))}catch(e){return null}},save(m){localStorage.setItem(SMEM,JSON.stringify(m))},drop(){localStorage.removeItem(SMEM)}};
 const cLocal=()=>localStorage.setItem('athar.state',JSON.stringify(S));

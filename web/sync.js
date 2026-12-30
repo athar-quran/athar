@@ -15,24 +15,26 @@ function merge3(b,l,r,ln,sets){const cb=canon(b),cl=canon(l),cr=canon(r);if(cl==
  if(isObj(l)&&isObj(r)){const o={},B=isObj(b)?b:{};for(const k of new Set([...Object.keys(l),...Object.keys(r)])){if(sets&&sets.includes(k)){const L=l[k]||[],R=r[k]||[],P=B[k]||[],gone=new Set(P.filter(x=>!L.includes(x)||!R.includes(x)));o[k]=[...new Set([...R,...L])].filter(x=>!gone.has(x));o[k].sort((x,y)=>typeof x==='number'?x-y:x<y?-1:x>y?1:0);continue}
   const il=k in l,ir=k in r,ib=k in B;if(il&&ir)o[k]=merge3(ib?B[k]:undefined,l[k],r[k],ln);else if(il){if(!ib||canon(B[k])!==canon(l[k]))o[k]=l[k]}else if(!ib||canon(B[k])!==canon(r[k]))o[k]=r[k]}return o}
  return ln?l:r}
-/* الحالة ← سجلات. لا نرفع: إحداثيات الموقع، قائمة التنزيلات، وعداد أذكار اليوم */
+/* الحالة ← سجلات. لا نرفع: إحداثيات الموقع، موافقة الطقس، قائمة التنزيلات، وعداد أذكار اليوم */
+/* rd (آيات الجلسة المقروءة فعلاً) وkh (سجل الختمات) يبقيان على الجهاز: قواعد الخادم المنشورة لا تعرفهما بعد وترفض السجل كله. عند نشر firebase/firestore.rules الجديدة تُفرَّغ LONLY */
+const LONLY={sessions:'rd',goals:'kh'},bare=(c,x)=>{const{[LONLY[c]]:_,...y}=x;return y};
 function toRecords(S){const R=new Map(),put=(c,id,d)=>R.set(c+'/'+id,d);
- for(const x of S.sessions)if(/^[a-z0-9]{1,16}$/i.test(x.id))put('sessions',x.id,x);
- for(const g of S.goals)put('goals',g.id,g);
+ for(const x of S.sessions)if(/^[a-z0-9]{1,16}$/i.test(x.id))put('sessions',x.id,bare('sessions',x));
+ for(const g of S.goals)put('goals',g.id,bare('goals',g));
  for(const k of S.marks){const[s,a]=k.split(':').map(Number);put('bookmarks',s+'-'+a,{s,a})}
  const P={},at=s=>P[s]||(P[s]={r:[],l:[],mem:[],rev:0});for(const w of ['r','l'])for(const s in S.prog[w])at(s)[w]=S.prog[w][s];for(const s in S.mem)at(s).mem=S.mem[s];for(const s in S.review)at(s).rev=S.review[s];for(const s in P)put('progress',s,P[s]);
  for(const s in S.errs)put('mistakes',s,{m:S.errs[s]});
  for(const k in S.bdg||{})put('badges',k,{t:S.bdg[k]});
  for(const x of S.memLog)put('memlog',x.ts+'-'+x.s,x);
  for(const k in S.wr.d)put('worship',k,S.wr.d[k]);
- const{d,loc,ct,...wr}=S.wr;put('settings','app',S.prefs);put('settings','reading',{last:S.last,recent:S.recent});put('settings','plan',S.plan);put('settings','worship',wr);put('settings','groups',{ids:S.groups});put('settings','azkar',{ids:S.azf||[]});if(S.audio)put('settings','audio',S.audio);
+ const{d,loc,ct,wx,...wr}=S.wr;put('settings','app',S.prefs);put('settings','reading',{last:S.last,recent:S.recent});put('settings','plan',S.plan);put('settings','worship',wr);put('settings','groups',{ids:S.groups});put('settings','azkar',{ids:S.azf||[]});if(S.audio)put('settings','audio',S.audio);
  return R}
 /* سجلات ← حالة خام. تمر بعدها على merge() في التطبيق لفحص كل حقل */
-function fromRecords(R,S){const o={v:1,updatedAt:S.updatedAt,prefs:S.prefs,last:S.last,recent:S.recent,plan:S.plan,groups:S.groups,azf:S.azf||[],hd:S.hd,audio:S.audio,dls:S.dls,sh:S.sh,test:S.test,marks:[],sessions:[],goals:[],mem:{},review:{},prog:{r:{},l:{}},errs:{},bdg:null,memLog:[],wr:{...S.wr,d:{}}};if(!o.audio)delete o.audio;if(!o.dls)delete o.dls;
+function fromRecords(R,S){const keep=(c,d)=>{const k=LONLY[c],x=k&&!(k in d)&&S[c].find(y=>y.id===d.id);return x&&x[k]!==undefined?{...d,[k]:x[k]}:d},o={v:1,updatedAt:S.updatedAt,prefs:S.prefs,last:S.last,recent:S.recent,plan:S.plan,groups:S.groups,azf:S.azf||[],hd:S.hd,audio:S.audio,dls:S.dls,sh:S.sh,test:S.test,marks:[],sessions:[],goals:[],mem:{},review:{},prog:{r:{},l:{}},errs:{},bdg:null,memLog:[],wr:{...S.wr,d:{}}};if(!o.audio)delete o.audio;if(!o.dls)delete o.dls;
  for(const[p,d]of R){const i=p.indexOf('/'),c=p.slice(0,i),id=p.slice(i+1);if(!isObj(d))continue;
-  if(c==='sessions')o.sessions.push(d);else if(c==='goals')o.goals.push(d);else if(c==='bookmarks')o.marks.push(d.s+':'+d.a);else if(c==='progress'){for(const w of ['r','l'])if((d[w]||[]).length)o.prog[w][id]=d[w];if((d.mem||[]).length)o.mem[id]=d.mem;if(d.rev)o.review[id]=d.rev}
+  if(c==='sessions')o.sessions.push(keep('sessions',d));else if(c==='goals')o.goals.push(keep('goals',d));else if(c==='bookmarks')o.marks.push(d.s+':'+d.a);else if(c==='progress'){for(const w of ['r','l'])if((d[w]||[]).length)o.prog[w][id]=d[w];if((d.mem||[]).length)o.mem[id]=d.mem;if(d.rev)o.review[id]=d.rev}
   else if(c==='mistakes')o.errs[id]=d.m;else if(c==='badges')(o.bdg||(o.bdg={}))[id]=d.t;else if(c==='memlog')o.memLog.push(d);else if(c==='worship')o.wr.d[id]=d;
-  else if(c==='settings'){if(id==='app')o.prefs=d;else if(id==='reading'){o.last=d.last;o.recent=d.recent}else if(id==='plan')o.plan=d;else if(id==='worship')o.wr={...d,d:o.wr.d,loc:S.wr.loc,ct:S.wr.ct};else if(id==='groups')o.groups=d.ids;else if(id==='azkar')o.azf=d.ids;else if(id==='audio')o.audio=d}}
+  else if(c==='settings'){if(id==='app')o.prefs=d;else if(id==='reading'){o.last=d.last;o.recent=d.recent}else if(id==='plan')o.plan=d;else if(id==='worship')o.wr={...d,d:o.wr.d,loc:S.wr.loc,ct:S.wr.ct,wx:S.wr.wx};else if(id==='groups')o.groups=d.ids;else if(id==='azkar')o.azf=d.ids;else if(id==='audio')o.audio=d}}
  o.sessions.sort((a,b)=>a.start-b.start);o.memLog.sort((a,b)=>a.ts-b.ts);o.goals.sort((a,b)=>(a.created||0)-(b.created||0));return o}
 /* db: واجهة Firestore. get/set: قراءة حالة التطبيق وتطبيقها. mem: تخزين base على الجهاز. stamp: وقت الخادم */
 function makeSync({db,uid,get,set,mem,stamp,ts=x=>x,now=Date.now,page=300,chunk=40}){
