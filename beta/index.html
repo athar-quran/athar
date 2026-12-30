@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7qSg8lvswiDNUYE2CqMzpbFWAxNr+DkTeasoBjDKbKw=' 'self' https://apis.google.com 'wasm-unsafe-eval'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data: https://lh3.googleusercontent.com; media-src 'self' blob: https://cdn.islamic.network https://everyayah.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://cdn.islamic.network https://everyayah.com https://api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-src https://athar-quran-79bcb.firebaseapp.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EObld60rrX7yYTaDKX3Nmnj/zHx3QsOw2N9Qv47ULvw=' 'self' https://apis.google.com 'wasm-unsafe-eval'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data: https://lh3.googleusercontent.com; media-src 'self' blob: https://cdn.islamic.network https://everyayah.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://cdn.islamic.network https://everyayah.com https://api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-src https://athar-quran-79bcb.firebaseapp.com">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
@@ -53,7 +53,7 @@ a{color:inherit;text-decoration:none}
 :focus-visible{outline:2px solid var(--em);outline-offset:2px}
 .app{max-width:640px;margin:auto;min-height:100vh}
 .hdr{position:sticky;top:0;z-index:20;background:var(--bg);padding-top:env(safe-area-inset-top)}
-.hdr::before{content:"نسخة تجريبية v234";display:block;text-align:center;font-size:13px;padding:4px;background:var(--em);color:#1a1305}
+.hdr::before{content:"نسخة تجريبية v238";display:block;text-align:center;font-size:13px;padding:4px;background:var(--em);color:#1a1305}
 main{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
 .sheet{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .hrow{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 4px;min-height:60px}
@@ -65,7 +65,7 @@ main{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
 .pill svg{width:16px;height:16px}
 .ic.ring{border:1.5px solid var(--ink);width:42px;height:42px}
 .logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
-.logo svg{width:46px;height:46px}
+.logo svg{width:46px;height:46px}.lkey{height:65px;width:auto;display:block}
 .tabs{display:flex;gap:22px;padding:0 16px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
 .tabs::-webkit-scrollbar{display:none}
 .tabs a{flex:none;padding:10px 0 12px;font-size:17px;color:var(--mute);position:relative;white-space:nowrap}
@@ -2293,7 +2293,7 @@ I.tjw='<path d="M12 3.5a8.5 8.5 0 1 0 0 17c.9 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1-.
 /* ===== الرأس ===== */
 const TABS=[['home','اللوحة الرئيسية','Home'],['worship','العبادات','Worship'],['goals','الأهداف','Goals'],['memorize','الحفظ','Memorize'],['activity','نشاط','Activity'],['community','المجتمع','Community']];
 function header(tab){$('#hdr').innerHTML=`<div class="hrow"><div class="hside"><a class="ic ring" href="#m" aria-label="${tr('المصحف','Mushaf')}">${ic('book')}</a><a class="ic ring hpr ${tab==='pray'?'on':''}" href="#pray" ${tab==='pray'?'aria-current="page"':''} aria-label="${tr('قائمة الصلوات','Prayers list')}">${ic('mosque')}</a></div>
- <a class="logo" href="#home" aria-label="أثر"><span class="lw">أثر</span></a>
+ <a class="logo" href="#home" aria-label="أثر"><img class="lkey" src="art/key.png" alt="" width="39" height="65"></a>
  <div class="hside e"><a class="ic" href="#profile" aria-label="${tr('الملف الشخصي','Profile')}">${ic('user')}</a><a class="ic" href="#prefs" aria-label="${tr('الإعدادات','Settings')}">${ic('gear')}</a></div></div>
  <nav class="tabs">${TABS.map(([k,a,e])=>`<a href="#${k}" class="${k===tab?'on':''}">${tr(a,e)}</a>`).join('')}</nav>`;const on=$('.tabs a.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'})}
 function subHeader(title,back){$('#hdr').innerHTML=`<div class="hrow"><a class="ic ring" href="${back||'#home'}" aria-label="${tr('رجوع','Back')}">${ic('back')}</a><b style="font-size:18px">${title}</b><span style="width:44px"></span></div>`}
@@ -5100,7 +5100,7 @@ function vPrefs(){if(pfKey()==='guide')return vGuide();
   ${sec(tr('التذكير والأصوات','Reminders & sounds'),row('hist',T.rem,P.remOn?`<bdi dir="ltr">${num(P.remT)}</bdi>`:'','#prefs-rem')+row('alert',tr('صوت الأخطاء','Mistake sound'),P.errAlert?tr(FXS[P.errFx][0],FXS[P.errFx][1]):'','#prefs-err')+row('stop',T.ses,'','#prefs-ses')+row('head',tr('أصوات وضع الاختبار','Test mode sounds'),'','#prefs-tst')+row('nonet',T.net,'','#prefs-net')+row('vib',T.touch,'','#prefs-touch'))}
   ${sec(tr('الخصوصية والبيانات','Privacy & data'),row('lock',T.data,'','#prefs-data')+(IN_CLAUDE?'':row('lock',tr('سياسة الخصوصية','Privacy policy'),'','privacy.html')+row('book',tr('شروط الاستخدام','Terms of use'),'','terms.html')+row('alert',tr('المساعدة والتواصل','Help & contact'),'','support.html'))+row('trash',tr('حذف جميع البيانات والتسجيلات','Delete all data'),'','','pDel','dng'))}
  <h3 class="s">${tr('عن أثر','About')}</h3><div class="grp">${row('star',tr('مزايا أثر','ATHAR features'),'','#premium')}${row('book',tr('المصادر','Sources'),'','#prefs-src')}</div>
- <p class="mute ctr" style="font-size:13px;margin-top:18px">أثر – ATHAR • ${tr('نسخة تجريبية v234','Test build v234')}</p></div>`;
+ <p class="mute ctr" style="font-size:13px;margin-top:18px">أثر – ATHAR • ${tr('نسخة تجريبية v238','Test build v238')}</p></div>`;
  const go1=(s,f)=>{const e=$(s);if(e)e.onclick=f},pv=()=>pfPv(k);pv();
  go1('#pEng',engSheet);go1('#pPr',wAlerts);go1('#pRec',arToggle);go1('#pExp',exportData);go1('#pImp',importData);if(k==='tafsir')tfList();
  go1('#pRecX',()=>confirmBox(tr('حذف كل التسجيلات الصوتية من هذا الجهاز؟ جلساتك ونتائجها تبقى.','Delete all recordings on this device? Your sessions stay.'),async()=>{await arClear();S.sessions.forEach(x=>delete x.au);save();vPrefs();toast(tr('حُذفت التسجيلات','Recordings deleted'))}));
