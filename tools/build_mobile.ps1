@@ -1,4 +1,4 @@
-# Build the installable phone version (mobile/) from web/index.html.
+﻿# Build the installable phone version (mobile/) from web/index.html.
 # PowerShell port of build_mobile.py, for machines without Python.
 # Usage:  powershell -ExecutionPolicy Bypass -File tools\build_mobile.ps1 -CacheVersion 11 [-Out <dir>]
 param(
@@ -10,7 +10,10 @@ param(
   [switch]$NoHadith,
   # Path to a Firebase web config (JSON). Without it the build has no account layer, only local storage.
   [string]$Firebase = '',
-  [string]$Contact = ''
+  [string]$Contact = '',
+  # Android app: address of ATHAR's own files (ends with /). Muezzin voices and every tafsir book but Al-Muyassar are left out of the app,
+  # and the reader downloads the ones they want from inside it.
+  [string]$Assets = ''
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path) }
@@ -26,6 +29,12 @@ if ($NoHadith) {
     if (([regex]::Matches($s, $x)).Count -ne 1) { throw "NoHadith anchor: $x" }
     $s = [regex]::Replace($s, $x, '')
   }
+}
+
+if ($Assets) {
+  if ($Assets -notmatch '^https://[a-z0-9.-]+/([a-z0-9/_-]+/)?$') { throw 'Assets must be an https folder address ending with /' }
+  if (([regex]::Matches($s, [regex]::Escape("const DLB='';"))).Count -ne 1) { throw 'DLB anchor not found' }
+  $s = $s.Replace("const DLB='';", "const DLB='$Assets';")
 }
 
 $WS = @'
@@ -96,7 +105,7 @@ if ($Firebase) {
 # -Beta: a test build hosted under <site>/beta/. It shares the origin with production, so every storage key,
 # cache name and the app identity must differ, or the two versions would overwrite each other's data.
 if ($Beta) {
-  foreach ($k in "'athar.state", "'athar.intro", "'athar.actp", "'athar.adhan", "'athar-audio'", "'athar-tafsir'", "'athar-hadith","'athar.engine'", "'athar-engine'", "'athar.hello'", "'athar.rec'", "'athar-rec'", "'athar.wx'") {
+  foreach ($k in "'athar.state", "'athar.intro", "'athar.actp", "'athar.adhan", "'athar-audio'", "'athar-tafsir'", "'athar-azan'", "'athar-hadith","'athar.engine'", "'athar-engine'", "'athar.hello'", "'athar.rec'", "'athar-rec'", "'athar.wx'") {
     if (-not $s.Contains($k)) { throw "storage key not found: $k" }
     $s = $s.Replace($k, $k.Replace("'athar", "'athar-beta"))
   }
@@ -133,6 +142,7 @@ if ($fb) {
   if ($fb.emulator) { $cn += ' http://127.0.0.1:9099 http://127.0.0.1:8080'; $fr += ' http://127.0.0.1:9099' }
   $csp = $csp.Replace("script-src 'sha256-$hash' 'self'", "script-src 'sha256-$hash' $sc").Replace("connect-src 'self'", "connect-src 'self'$cn").Replace("img-src 'self' data:", "img-src 'self' data: https://lh3.googleusercontent.com") + "; frame-src $fr"
 }
+if ($Assets) { $csp = $csp.Replace("connect-src 'self'", "connect-src 'self' $(([Uri]$Assets).GetLeftPart('Authority'))") }
 $cs = '<meta charset="utf-8">'
 if (([regex]::Matches($s, [regex]::Escape($cs))).Count -ne 1) { throw 'charset meta not found' }
 $s = $s.Replace($cs, "$cs`n<meta http-equiv=`"Content-Security-Policy`" content=`"$csp`">`n<meta name=`"referrer`" content=`"no-referrer`">")
@@ -148,7 +158,7 @@ Copy-Item (Join-Path $Root 'web/tajweed.json') (Join-Path $Out 'tajweed.json') -
 Copy-Item (Join-Path $Root 'web/lines.json') (Join-Path $Out 'lines.json') -Force
 # Tafsir books (tools/convert_tafsir.ps1). The page keeps opened parts in its own cache; the service worker only pre-caches Al-Muyassar.
 New-Item -ItemType Directory -Force (Join-Path $Out 'tafsir') | Out-Null
-Copy-Item (Join-Path $Root 'web/tafsir/*.json') (Join-Path $Out 'tafsir') -Force
+Get-ChildItem (Join-Path $Root 'web/tafsir/*.json') | Where-Object { -not $Assets -or $_.Name -match '^(muyassar.*|[a-z]+)\.json$' } | Copy-Item -Destination (Join-Path $Out 'tafsir') -Force
 # The six hadith books (tools/convert_hadith.ps1). Not pre-cached: each opened part is kept by the page in its own cache.
 if (-not $NoHadith) {
   New-Item -ItemType Directory -Force (Join-Path $Out 'hadith') | Out-Null
@@ -165,9 +175,11 @@ New-Item -ItemType Directory -Force (Join-Path $Out 'art') | Out-Null
 Copy-Item (Join-Path $Root 'web/art/*.*') (Join-Path $Out 'art') -Force
 if ($NoHadith) { Get-ChildItem (Join-Path $Out 'art') -File | Where-Object { $_.Name -match '^(hd-.+|hadith|nabawi)\.jpg$' } | Remove-Item }
 
-# Muezzin recordings (IslamWeb, source named in the app). Not pre-cached: each one is kept once it has been played.
-New-Item -ItemType Directory -Force (Join-Path $Out 'adhan') | Out-Null
-Copy-Item (Join-Path $Root 'web/adhan/*.mp3') (Join-Path $Out 'adhan') -Force
+# Muezzin recordings (IslamWeb, source named in the app). Not pre-cached: the page keeps the ones the reader downloads ('athar-azan').
+if (-not $Assets) {
+  New-Item -ItemType Directory -Force (Join-Path $Out 'adhan') | Out-Null
+  Copy-Item (Join-Path $Root 'web/adhan/*.mp3') (Join-Path $Out 'adhan') -Force
+}
 
 # Google's Firebase web library, served from our own folder (web/fb). Without it sign-in cannot start.
 if ($fb) {
@@ -197,6 +209,11 @@ if (-not $sw.Contains('/hadith/')) {
   $k = ' if(!own&&!font)return;'
   $sw = $sw.Replace($k, $k + "
  if(own&&q.url.includes('/hadith/')){e.respondWith(fetch(q));return}")
+}
+if (-not $sw.Contains('/adhan/')) {
+  $k = ' if(!own&&!font)return;'
+  $sw = $sw.Replace($k, $k + "
+ if(own&&q.url.includes('/adhan/')){e.respondWith(fetch(q));return}")
 }
 if (-not $sw.Contains('/asr/')) {
   $k = ' if(!own&&!font)return;'
