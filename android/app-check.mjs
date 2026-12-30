@@ -128,12 +128,28 @@ try {
   check('fonts', true, String(fonts), 'info');
 
   stage('moving between pages');
-  const bad = [];
+  const bad = [], froze = [];
+  const restart = async () => { adb(`shell am force-stop ${PKG}`); await sleep(1000); launch(); await sleep(6000); await connect(); await waitMushaf(); };
   for (const h of ['home', 'memorize', 'recite', 'goals', 'activity', 'worship', 'profile', 'prefs', 'search', 's2', 'p50', 'p604']) {
+    const before = hung;
     await ev(`location.hash='#${h}'`); await sleep(1300);
-    if (!await ev(FILLED)) bad.push(h);
+    const full = await ev(FILLED);
+    if (hung > before) { froze.push(h); await restart(); } else if (!full) bad.push(h);
   }
-  check('every page opens (12 pages)', !bad.length, bad.length ? 'empty: ' + bad.join(',') : '');
+  check('every page opens (12 pages)', !bad.length && !froze.length, [bad.length ? 'empty: ' + bad.join(',') : '', froze.length ? 'froze: ' + froze.join(',') : ''].filter(Boolean).join('; '));
+  // A page that froze is opened again with one part hidden each time, so the run names the part that does it
+  if (froze.length) {
+    const h = froze[0], out = [];
+    const parts = { 'as it is': '', 'no sunrise': '.srv{display:none!important}', 'no sunrise masks': '.srv [mask]{mask:none!important}', 'no sunrise pictures': '.srv image{display:none!important}', 'no top card': '.mhero{display:none!important}', 'no lists': '.mpl,.mgr,.mts,.mz{display:none!important}' };
+    for (const [name, css] of Object.entries(parts)) {
+      const b4 = hung;
+      await ev(`document.head.appendChild(Object.assign(document.createElement('style'),{textContent:${JSON.stringify(css)}}));location.hash='#${h}';1`); await sleep(2500);
+      const ok = await ev(FILLED);
+      out.push(`${name}: ${hung > b4 ? 'froze' : ok ? 'ok' : 'empty'}`);
+      await restart();
+    }
+    console.log(`::warning title=freeze probe ${h}::froze ${froze.join(',')} | ${out.join(' | ')}`);
+  }
   await ev(`location.hash='#worship'`); await sleep(1500); await shot('2-worship');
   await ev(`location.hash='#recite'`); await sleep(1500); await shot('3-recite');
   check('recitation page has its button', !!await ev(`!!document.querySelector('#rauto')`));
