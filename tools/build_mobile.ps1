@@ -1,4 +1,4 @@
-﻿# Build the installable phone version (mobile/) from web/index.html.
+# Build the installable phone version (mobile/) from web/index.html.
 # PowerShell port of build_mobile.py, for machines without Python.
 # Usage:  powershell -ExecutionPolicy Bypass -File tools\build_mobile.ps1 -CacheVersion 11 [-Out <dir>]
 param(
@@ -22,7 +22,7 @@ if ($NoHadith) {
   foreach ($x in @(
     "\`$\{hqCard\('#hadith','hadith',tr\('[^']*','Hadith'\),tr\('[^']*','The six hadith books'\)\)\}",
     "else if\(h==='hadith'\)vHadith\(\);else if\(h==='hadith-saved'\)vHdSaved\(\);else if\(\(m=h\.match\(/\^hadith-[^;]*;",
-    " \u0627\u0644\u062D\u062F\u064A\u062B: [^']*?\(aljam3\.com\)\.")) {
+    "\['book',tr\('\u0627\u0644\u062D\u062F\u064A\u062B','Hadith'\),tr\('[^']*','[^']*'\)\],")) {
     if (([regex]::Matches($s, $x)).Count -ne 1) { throw "NoHadith anchor: $x" }
     $s = [regex]::Replace($s, $x, '')
   }
@@ -96,7 +96,7 @@ if ($Firebase) {
 # -Beta: a test build hosted under <site>/beta/. It shares the origin with production, so every storage key,
 # cache name and the app identity must differ, or the two versions would overwrite each other's data.
 if ($Beta) {
-  foreach ($k in "'athar.state", "'athar.intro", "'athar.actp", "'athar.adhan", "'athar-audio'", "'athar-tafsir'", "'athar-hadith","'athar.engine'", "'athar-engine'", "'athar.hello'", "'athar.rec'", "'athar-rec'") {
+  foreach ($k in "'athar.state", "'athar.intro", "'athar.actp", "'athar.adhan", "'athar-audio'", "'athar-tafsir'", "'athar-hadith","'athar.engine'", "'athar-engine'", "'athar.hello'", "'athar.rec'", "'athar-rec'", "'athar.wx'") {
     if (-not $s.Contains($k)) { throw "storage key not found: $k" }
     $s = $s.Replace($k, $k.Replace("'athar", "'athar-beta"))
   }
@@ -126,7 +126,7 @@ if ($m.Count -ne 1 -or ([regex]::Matches($s, '<script')).Count -ne 1) { throw 'E
 if ($s.Contains("`r")) { throw 'index.html must use LF line endings (the CSP hash depends on it)' }
 $sha = [Security.Cryptography.SHA256]::Create()
 $hash = [Convert]::ToBase64String($sha.ComputeHash($utf8.GetBytes($m[0].Groups[1].Value)))
-$csp = "default-src 'none'; script-src 'sha256-$hash' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob: https://cdn.islamic.network https://everyayah.com; connect-src 'self' https://cdn.islamic.network https://everyayah.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
+$csp = "default-src 'none'; script-src 'sha256-$hash' 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src data: https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob: https://cdn.islamic.network https://everyayah.com; connect-src 'self' https://cdn.islamic.network https://everyayah.com https://api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
 if ($fb) {
   $sc = "'self' https://apis.google.com"; $cn = ' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com'; $fr = "https://$($fb.authDomain)"
   if ($fb.appCheckKey) { $sc += ' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/'; $cn += ' https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/'; $fr += ' https://www.google.com/recaptcha/' }
@@ -184,6 +184,8 @@ $sw = [regex]::Replace($sw, "const C='athar-v\d+'", "const C='athar-v$CacheVersi
 if (-not $sw.Contains("'tajweed.json'")) { if (-not $sw.Contains("'adhkar.json',")) { throw 'sw.js CORE list not found' }; $sw = $sw.Replace("'adhkar.json',", "'adhkar.json','tajweed.json',") }
 if (-not $sw.Contains("'lines.json'")) { $sw = $sw.Replace("'tajweed.json',", "'tajweed.json','lines.json',") }
 if (-not $sw.Contains("'art/")) { $sw = $sw.Replace("'lines.json',", "'lines.json'," + ((Get-ChildItem (Join-Path $Root 'web/art/*.*') | Sort-Object Name | ForEach-Object { "'art/$($_.Name)'," }) -join '')) }
+# Artwork added later also joins the offline list.
+Get-ChildItem (Join-Path $Root 'web/art/*.*') | Sort-Object Name | ForEach-Object { if (-not $sw.Contains("'art/$($_.Name)'")) { $sw = $sw.Replace("'manifest.json',", "'art/$($_.Name)','manifest.json',") } }
 if ($NoHadith) { $sw = [regex]::Replace($sw, "'art/(hd-[a-z]+|hadith|nabawi)\.jpg',", '') }
 if (-not $sw.Contains('tafsir/muyassar')) {
   $k = ' if(!own&&!font)return;'
