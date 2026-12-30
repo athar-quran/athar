@@ -141,7 +141,7 @@ jobs:
           Copy-Item quran.json, tafsir.json, hafs.json, adhkar.json web/
           Copy-Item sw.js, manifest.json mobile/
           $www = 'android/app/src/development/assets/www'
-          ./tools/build_mobile.ps1 -CacheVersion 232 -NoHadith -Out $www -Firebase config/firebase.prod.json
+          ./tools/build_mobile.ps1 -CacheVersion 234 -NoHadith -Out $www -Firebase config/firebase.prod.json -Assets https://athar-quran.github.io/athar/beta/
           Copy-Item icon-*.png, manifest.json $www
           Get-ChildItem $www -File | ForEach-Object { "$($_.Name) $($_.Length)" }
       - name: Lint and test APK
@@ -244,4 +244,4 @@ jobs:
         run: |
           mv "$(find apk -name '*.apk' | head -1)" athar.apk
           sha256sum athar.apk
-          gh release create "apk-232-${{ github.run_number }}" athar.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "ATHAR Android test v232" --notes "Test version for Android phones."
+          gh release create "apk-234-${{ github.run_number }}" athar.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "ATHAR Android test v234" --notes "Test version for Android phones."
