@@ -42,12 +42,13 @@ public class AdhanService extends Service {
         return am.getMode() != AudioManager.MODE_NORMAL || (respectSilent && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL);
     }
 
-    /** The recording: the user's own file, a licensed one packed as res/raw/adhan_<id>, or the phone's alarm tone */
+    /** The recording: the user's own file, one downloaded inside the app, a licensed one packed as res/raw/adhan_<id>, or the phone's alarm tone */
     static Uri source(Context c, String voice) {
         if ("own".equals(voice)) {
             File f = Adhan.ownFile(c);
             return f.length() > 0 ? Uri.fromFile(f) : null;
         }
+        if (Adhan.hasVoice(c, voice)) return Uri.fromFile(Adhan.voiceFile(c, voice));
         if (!"tone".equals(voice)) {
             int id = raw(c, voice);
             return id == 0 ? null : Uri.parse("android.resource://" + c.getPackageName() + "/" + id);

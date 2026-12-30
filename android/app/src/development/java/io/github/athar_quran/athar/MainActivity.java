@@ -573,6 +573,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String adhanStatus() { return MainActivity.this.adhanStatus(); }
         @JavascriptInterface public void adhanTest(String voice) { main.post(() -> Adhan.play(MainActivity.this, -1, voice, "preview", 0)); }
         @JavascriptInterface public void adhanTestIn(int seconds) { Adhan.testIn(MainActivity.this, seconds); }
+        @JavascriptInterface public boolean adhanPut(String id, String b64, boolean first, boolean last) { return MainActivity.this.adhanPut(id, b64, first, last); }
+        @JavascriptInterface public void adhanDel(String id) { File f = Adhan.voiceFile(MainActivity.this, id); if (f != null && f.exists() && !f.delete()) Log.w(TAG, "adhan file not deleted"); }
         @JavascriptInterface public void adhanStop() { main.post(() -> stopService(new Intent(MainActivity.this, AdhanService.class))); }
         @JavascriptInterface public void adhanPick() { main.post(MainActivity.this::adhanPick); }
         @JavascriptInterface public void adhanOpen(String what) { main.post(() -> MainActivity.this.adhanOpen(what)); }
@@ -597,6 +599,10 @@ public class MainActivity extends Activity {
             JSONArray have = new JSONArray();
             for (String v : ADHAN_VOICES) if (AdhanService.raw(this, v) != 0) have.put(v);
             o.put("voices", have);
+            JSONArray files = new JSONArray();
+            String[] names = Adhan.safe(this).getFilesDir().list();
+            if (names != null) for (String f : names) if (f.startsWith("adhan-v-") && !f.endsWith(".tmp")) files.put(f.substring(8));
+            o.put("files", files);
             long[] n = Adhan.next(this);
             if (n != null) o.put("next", new JSONArray().put(n[0]).put(n[1]).put(n[2]));
             JSONArray t = Adhan.cfg(this).optJSONArray("t");
@@ -656,6 +662,33 @@ public class MainActivity extends Activity {
             final boolean done = ok;
             js("window.__atharAdhan&&__atharAdhan(" + (done ? "'own'" : "") + ")");
         }).start();
+    }
+
+    /** A muezzin's recording downloaded by the page, handed over in pieces. It is kept only when it is whole and playable. */
+    synchronized boolean adhanPut(String id, String b64, boolean first, boolean last) {
+        File to = Adhan.voiceFile(this, id);
+        if (to == null) return false;
+        File tmp = new File(to.getPath() + ".tmp");
+        boolean ok = first || tmp.length() > 0;
+        if (ok) {
+            try (OutputStream os = new FileOutputStream(tmp, !first)) {
+                os.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT));
+            } catch (Exception e) {
+                Log.w(TAG, "adhan download", e);
+                ok = false;
+            }
+        }
+        if (ok && tmp.length() > 25_000_000L) ok = false;
+        if (ok && !last) return true;
+        if (ok) {
+            MediaPlayer m = new MediaPlayer();
+            try { m.setDataSource(tmp.getPath()); m.prepare(); } catch (Exception e) { ok = false; }
+            m.release();
+        }
+        if (ok) ok = tmp.renameTo(to);
+        //noinspection ResultOfMethodCallIgnored
+        if (!ok) tmp.delete();
+        return ok;
     }
 
     void adhanOpen(String what) {

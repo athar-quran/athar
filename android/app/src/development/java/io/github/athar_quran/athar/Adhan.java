@@ -43,6 +43,16 @@ public class Adhan extends BroadcastReceiver {
 
     static File ownFile(Context c) { return new File(safe(c).getFilesDir(), "adhan-own"); }
 
+    /** A muezzin's recording the user downloaded inside the app. Null for a name that is not a plain id. */
+    static File voiceFile(Context c, String id) {
+        return id != null && id.matches("[a-z0-9-]{1,30}") ? new File(safe(c).getFilesDir(), "adhan-v-" + id) : null;
+    }
+
+    static boolean hasVoice(Context c, String id) {
+        File f = voiceFile(c, id);
+        return f != null && f.length() > 0;
+    }
+
     static JSONObject cfg(Context c) {
         try { return new JSONObject(prefs(c).getString("cfg", "{}")); } catch (Exception e) { return new JSONObject(); }
     }
@@ -142,7 +152,10 @@ public class Adhan extends BroadcastReceiver {
             log(c, i, kind, late, late > LATE ? "late, notified" : "notified");
             return;
         }
-        play(c, i, o.optString("voice", "tone"), kind, late);
+        String voice = o.optString("voice", "tone");
+        // The Fajr adhan has words of its own, so a downloaded muezzin is replaced by the Fajr recording (or the phone tone)
+        if (i == 0 && hasVoice(c, voice)) voice = "fajr-afasy";
+        play(c, i, voice, kind, late);
     }
 
     static void play(Context c, int i, String voice, String kind, long late) {
