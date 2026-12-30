@@ -574,7 +574,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void adhanTest(String voice) { main.post(() -> Adhan.play(MainActivity.this, -1, voice, "preview", 0)); }
         @JavascriptInterface public void adhanTestIn(int seconds) { Adhan.testIn(MainActivity.this, seconds); }
         @JavascriptInterface public boolean adhanPut(String id, String b64, boolean first, boolean last) { return MainActivity.this.adhanPut(id, b64, first, last); }
-        @JavascriptInterface public void adhanDel(String id) { File f = Adhan.voiceFile(MainActivity.this, id); if (f != null && f.exists() && !f.delete()) Log.w(TAG, "adhan file not deleted"); }
+        @JavascriptInterface public String adhanDel(String id) { return MainActivity.this.adhanDel(id); }
         @JavascriptInterface public void adhanStop() { main.post(() -> stopService(new Intent(MainActivity.this, AdhanService.class))); }
         @JavascriptInterface public void adhanPick() { main.post(MainActivity.this::adhanPick); }
         @JavascriptInterface public void adhanOpen(String what) { main.post(() -> MainActivity.this.adhanOpen(what)); }
@@ -689,6 +689,15 @@ public class MainActivity extends Activity {
         //noinspection ResultOfMethodCallIgnored
         if (!ok) tmp.delete();
         return ok;
+    }
+
+    /** Deletes a downloaded recording. Answers "ok", or what went wrong. */
+    synchronized String adhanDel(String id) {
+        File f = Adhan.voiceFile(this, id);
+        if (f == null) return "bad name";
+        if (!f.exists()) return "no such file";
+        if (!f.delete()) return "Android refused";
+        return f.exists() ? "still there" : "ok";
     }
 
     void adhanOpen(String what) {
