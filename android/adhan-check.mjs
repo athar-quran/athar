@@ -82,6 +82,15 @@ try {
   await ev(`window.__atharApp.adhan.stop()`); await sleep(1500);
   check('the stop button stops the sound', (await status())?.playing === false);
 
+  // A muezzin's recording downloaded inside the app: kept by Android and played under his name; deleting it works too
+  const got = await ev(`azGet('quds').then(()=>'ok',e=>'failed '+e)`); st = await status();
+  check('a downloaded muezzin is kept on the phone', got === 'ok' && !!st?.files?.includes('quds'), `${got}; files: ${st?.files}`);
+  await ev(`window.__atharApp.adhan.test('quds')`); await sleep(2500);
+  st = await status();
+  check('the downloaded recording plays', /^played quds/.test(st?.log?.[0]?.r || ''), st?.log?.[0]?.r);
+  await ev(`window.__atharApp.adhan.stop()`); await ev(`azDel('quds')`); await sleep(1000);
+  check('deleting it frees the space', !(await status())?.files?.includes('quds'));
+
   // Another city and another time zone
   const a = (await status()).next; await pickCity('eg', 0); const b = (await status()).next;
   check('changing the city changes the alarm', !!a && !!b && a[0] !== b[0], `${new Date(a?.[0]).toISOString()} -> ${new Date(b?.[0]).toISOString()}`);
