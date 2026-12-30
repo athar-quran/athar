@@ -88,8 +88,10 @@ try {
   await ev(`window.__atharApp.adhan.test('quds')`); await sleep(2500);
   st = await status();
   check('the downloaded recording plays', /^played quds/.test(st?.log?.[0]?.r || ''), st?.log?.[0]?.r);
-  await ev(`window.__atharApp.adhan.stop()`); await ev(`azDel('quds')`); await sleep(1000);
-  check('deleting it frees the space', !(await status())?.files?.includes('quds'));
+  await ev(`window.__atharApp.adhan.stop()`); const gone = await ev(`azDel('quds').then(()=>'ok',e=>'failed '+e)`); await sleep(1000);
+  st = await status();
+  const again = st?.files?.includes('quds') ? await ev(`window.__atharApp.adhan.del('quds')`) : '';
+  check('deleting it frees the space', !!st?.files && !st.files.includes('quds'), `${gone}; files: ${st?.files}${again ? '; asked again: ' + again : ''}`);
 
   // Another city and another time zone
   const a = (await status()).next; await pickCity('eg', 0); const b = (await status()).next;
@@ -129,6 +131,6 @@ try {
 fs.writeFileSync(`${dir}/adhan.json`, JSON.stringify(results, null, 1));
 fs.writeFileSync(`${dir}/adhan-logcat.txt`, adb('logcat -d -s AtharAdhan:I AndroidRuntime:E'));
 const bad = results.filter(r => r.verdict === 'FAIL');
-for (const r of bad) console.log(`::error title=APP - adhan::${r.name}`);
+for (const r of bad) console.log(`::error title=APP - adhan::${r.name} (${r.detail})`);
 console.log(`::notice title=adhan::${results.filter(r => r.verdict === 'PASS').length} passed, ${bad.length} failed`);
 process.exit(bad.length ? 1 : 0);
