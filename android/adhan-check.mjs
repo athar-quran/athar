@@ -88,7 +88,8 @@ try {
   await ev(`window.__atharApp.adhan.test('quds')`); await sleep(2500);
   st = await status();
   check('the downloaded recording plays', /^played quds/.test(st?.log?.[0]?.r || ''), st?.log?.[0]?.r);
-  await ev(`window.__atharApp.adhan.stop()`); const gone = await ev(`azDel('quds').then(()=>'ok',e=>'failed '+e)`); await sleep(1000);
+  await ev(`window.__atharApp.adhan.stop()`); // The delete button itself is pressed, as a person would (azDel is not visible outside the page's own script)
+  const gone = await ev(`(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),q=()=>document.querySelector('[data-azd="quds"]');location.hash='#home';await w(800);location.hash='#adhan';await w(1500);if(!q())return 'no button';const a=q().textContent;q().click();await w(1000);return a+' -> '+(q()?q().textContent:'no button')})()`); await sleep(500);
   st = await status();
   const again = st?.files?.includes('quds') ? await ev(`window.__atharApp.adhan.del('quds')`) : '';
   check('deleting it frees the space', !!st?.files && !st.files.includes('quds'), `${gone}; files: ${st?.files}${again ? '; asked again: ' + again : ''}`);
