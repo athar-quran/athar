@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مكتبة الحديث الشريف</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0d0b;--card:#1b1713;--line:#4a3d27;--gold:#ecd08a;--ink:#f3ede0;--soft:#cdbf9f}
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.8 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Aref Ruqaa",serif;color:var(--gold);line-height:1.4;margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#lib{position:relative;height:100vh;height:100svh;min-height:480px;overflow:hidden}
+#lib::before{content:"";position:absolute;inset:-30px;background:url(art/hd-shelf.jpg) center/cover;filter:blur(16px) brightness(.45)}
+.case{position:absolute;top:50%;left:50%;width:min(100vw,64vh);width:min(100vw,64svh);height:min(100vh,222vw);height:min(100svh,222vw);transform:translate(-50%,-50%);background:url(art/hd-shelf.jpg) center/100% 100%;container-type:inline-size}
+@media(min-width:600px){.case{width:min(100vw,56.25vh);width:min(100vw,56.25svh)}}
+.case h1{position:absolute;top:13.3%;left:0;right:0;text-align:center;font-size:8.5cqw;line-height:1.3;text-shadow:0 2px 6px #000}
+.case p{position:absolute;top:19.4%;left:0;right:0;margin:0;text-align:center;font-size:max(13px,3.4cqw);color:#d8cbab}
+.bk{position:absolute;height:17.4%;aspect-ratio:621/900;transform:translate(-50%,-100%);box-shadow:0 0 1px #000,-7px 3px 12px #000c,7px 3px 14px #000a;transition:filter .2s}
+.bk:hover{filter:brightness(1.15)}
+.cv{position:absolute;inset:0;border-radius:2px 3px 3px 2px;background:center/100% 100%;container-type:inline-size;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.cv b{position:absolute;left:9%;right:10%;top:24%;text-align:center;font:700 20cqw/1.18 "Aref Ruqaa",serif;color:#efd28c;text-shadow:0 1px 1px #000}
+.cv small{position:absolute;left:10%;right:11%;top:68%;text-align:center;font-size:max(9.2cqw,10px);line-height:1.35;color:#e2cf9f}
+#fly{position:fixed;inset:0;z-index:9;overflow:hidden}
+#fly>i{position:absolute;inset:0;background:#0b0a09d9;opacity:0}
+#fly .fl{position:absolute;left:0;top:0;perspective:1500px;transform-origin:0 0}
+#fly .pg{position:absolute;inset:1.2% 1.5% 1.2% 2%;background:linear-gradient(270deg,#8d7a55,#d9c79d 9%,#e6d7b1 45%,#d8c69b);border-radius:2px;box-shadow:0 10px 40px #000;display:grid;place-content:center;text-align:center;color:#3a2a12}
+#fly .pg b{font:700 34px/1.25 "Aref Ruqaa",serif}
+#fly .lf{position:absolute;inset:0;transform-origin:100% 50%;transform-style:preserve-3d}
+#fly .bf{position:absolute;inset:0;transform:rotateY(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden;background:linear-gradient(90deg,#1c1712,#2b241b);border-radius:3px;border:1px solid #6d5a30}
+#ask{padding:56px max(5vw,18px) 72px}
+#ask>div,#in>div{max-width:680px;margin:auto}
+#ask h2{font-size:34px;margin-bottom:10px}
+#ask p{margin:0 0 18px}
+#ask ol{margin:0;padding:0;list-style:none;counter-reset:n}
+#ask li{counter-increment:n;display:flex;gap:16px;padding:16px 0;border-top:1px solid var(--line)}
+#ask li::before{content:counter(n,arabic-indic);color:var(--gold);font:700 26px/1.3 "Aref Ruqaa",serif;width:26px;flex:none}
+#ask .st{color:var(--soft);border-top:1px solid var(--line);padding-top:16px;margin:0}
+#in{min-height:100vh;padding:14px max(4vw,16px) 48px}
+.bar{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.bar button{min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:14px;color:var(--gold)}
+.top{display:flex;gap:18px;align-items:center;margin-bottom:20px}
+.top .mc{position:relative;width:96px;aspect-ratio:621/900;flex:none}
+.top h2{font-size:32px}.top p{margin:0;color:var(--soft)}
+.ls{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--card)}
+.ls button{display:flex;width:100%;align-items:center;gap:14px;padding:12px 16px;min-height:60px;text-align:start}
+.ls button+button{border-top:1px solid var(--line)}
+.ls button:hover{background:#262019}
+.ls i{font-style:normal;width:36px;height:36px;border-radius:50%;border:1px solid var(--gold);color:var(--gold);display:grid;place-items:center;font-size:15px;flex:none}
+.nt{color:var(--soft);font-size:15px;margin:14px 4px 0}
+.hx{margin-bottom:14px;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.hx b{color:var(--gold);font-weight:600}
+.hx .em{margin:12px 0 0;padding:22px 14px;border:1px dashed #6d5a30;border-radius:12px;text-align:center;font:400 22px/1.9 Amiri,serif;color:var(--soft)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="home">
+<section id="lib"><div class="case" id="case"><h1>الحديث الشريف</h1><p>كتب الحديث الستة</p></div></section>
+<section id="ask"><div>
+<h2>نموذج لشكل المكتبة</h2>
+<p>هكذا ستظهر كتب الحديث الستة داخل تطبيق «أثر»، وهو تطبيق مجاني للقرآن الكريم، بلا إعلانات ولا اشتراكات. اضغط على أي كتاب لتراه من الداخل.</p>
+<p>هذا النموذج لا يحتوي على أي نص حديث. مكان النصوص ظاهر، ولن تُنشر إلا من نسخة معتمدة وبإذن كتابي.</p>
+<ol>
+<li>نصوص الكتب الستة كاملة ومراجَعة، بملفات رقمية إن أمكن، مع بيان الطبعة المعتمدة.</li>
+<li>إذن كتابي بعرضها داخل التطبيق مجاناً، مع ذكر المصدر بالصيغة التي تحددونها.</li>
+<li>أي ملاحظات على طريقة العرض قبل النشر.</li>
+</ol>
+<p class="st">الموعد المأمول لنزول التطبيق: يناير ٢٠٢٧، بعد اكتمال توثيق حساب المطوّر.</p>
+</div></section>
+</main>
+<main id="in" hidden><div id="inn"></div></main>
+<script src="books.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),ar=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+const cover=b=>`<span class="cv" style="background-image:url(art/hd-${b}.jpg)"><b>${BOOKS[b].c}</b><small>${BOOKS[b].a}</small></span>`;
+const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+let busy=false,sy=0;
+$('#case').insertAdjacentHTML('beforeend',Object.keys(BOOKS).map(b=>`<button class="bk" data-b="${b}" style="left:${BOOKS[b].x}%;top:${BOOKS[b].y}%" aria-label="${BOOKS[b].t}">${cover(b)}</button>`).join(''));
+const show=h=>{$('#home').hidden=true;$('#in').hidden=false;$('#inn').innerHTML=h;scrollTo(0,0)};
+const home=()=>{$('#in').hidden=true;$('#home').hidden=false;scrollTo(0,sy)};
+function book(b){const B=BOOKS[b];
+ show(`<div class="bar"><button data-h>رجوع إلى المكتبة</button></div><div class="top"><span class="mc">${cover(b)}</span><div><h2>${B.t}</h2><p>${B.a}</p></div></div><div class="ls">${B.k.map((k,i)=>`<button data-c="${i}"><i>${ar(i+1)}</i><span>${k}</span></button>`).join('')}</div><p class="nt">هذه أول الأبواب فقط لتوضيح الشكل. الفهرس الكامل يأتي مع النسخة المعتمدة.</p>`);
+ $('[data-h]').onclick=home;document.querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>read(b,+e.dataset.c))}
+function read(b,c){const B=BOOKS[b];
+ show(`<div class="bar"><button data-k>رجوع إلى ${B.t}</button></div><h2 style="text-align:center;font-size:30px;margin-bottom:16px">${B.k[c]}</h2>${[1,2].map(()=>`<article class="hx"><b>رقم الحديث</b><p class="em">يوضع هنا نص الحديث كاملاً كما هو في النسخة المعتمدة</p></article>`).join('')}<p class="nt">في التطبيق يستطيع القارئ تكبير الخط، والبحث داخل الكتاب، وحفظ الحديث ونسخه مع اسم الكتاب ورقمه.</p>`);
+ $('[data-k]').onclick=()=>book(b)}
+const an=(e,k,o)=>Promise.race([e.animate(k,{fill:'forwards',...o}).finished.catch(()=>{}),new Promise(r=>setTimeout(r,o.duration+400))]);
+async function open(b,e){if(busy)return;sy=scrollY;if(still())return book(b);busy=true;
+ const r=e.getBoundingClientRect(),W=Math.min(250,innerWidth*.64),h=W*900/621,f=document.createElement('div');f.id='fly';
+ f.innerHTML=`<i></i><div class="fl" style="width:${W}px;height:${h}px"><div class="pg"><b>${BOOKS[b].c}</b></div><div class="lf">${cover(b)}<span class="bf"></span></div></div>`;
+ document.body.append(f);e.style.visibility='hidden';
+ const l=f.querySelector('.fl'),d=f.querySelector('i'),a=`translate(${r.left}px,${r.top}px) scale(${r.width/W})`,c=`translate(${(innerWidth-W)/2}px,${(innerHeight-h)/2}px) scale(1)`,z=`translate(${(innerWidth-W*1.7)/2}px,${(innerHeight-h*1.7)/2}px) scale(1.7)`;
+ try{d.animate([{opacity:0},{opacity:1}],{duration:700,fill:'forwards'});
+  await an(l,[{transform:a},{transform:c}],{duration:900,easing:'cubic-bezier(.3,.7,.2,1)'});
+  await an(f.querySelector('.lf'),[{transform:'rotateY(0)'},{transform:'rotateY(168deg)'}],{duration:950,easing:'cubic-bezier(.45,.05,.3,1)'});
+  book(b);d.animate([{opacity:1},{opacity:0}],{duration:420,fill:'forwards'});
+  await an(l,[{transform:c,opacity:1},{transform:z,opacity:0}],{duration:460,easing:'ease-in'})}
+ finally{f.remove();e.style.visibility='';busy=false}}
+document.querySelectorAll('.bk').forEach(e=>e.onclick=()=>open(e.dataset.b,e));
+}
+</script>
+</body>
+</html>
