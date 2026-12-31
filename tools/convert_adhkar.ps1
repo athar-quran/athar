@@ -12,7 +12,12 @@ function Clean([string]$s) { ($s -replace '\s+', ' ' -replace 'ـ{2,}', '' -repl
 $quran = @{ 75 = @(,@(2,255,255)); 76 = @(@(112,1,4),@(113,1,5),@(114,1,6)); 99 = @(@(112,1,4),@(113,1,5),@(114,1,6)); 100 = @(,@(2,255,255)); 101 = @(,@(2,285,286)) }
 $open = [string][char]0xFD3F; $close = [string][char]0xFD3E
 function Convert-Item($x) {
-  $id = [int]$x.ID; $raw = [string]$x.ARABIC_TEXT; $r = [int]$x.REPEAT; $o = [ordered]@{ id = $id }
+  $id = [int]$x.ID; $raw = [string]$x.ARABIC_TEXT
+  # Typos in the source vowel marks. Each correct form is in the same source: 98 as in item 90 (nabiyyina), 80 as in its own
+  # evening text (malaikataka), 110 has a space before the kasra. Only the mark changes, never a letter.
+  if ($id -eq 98) { $raw = $raw -replace "$([char]0x646)$([char]0x64E)$([char]0x628)$([char]0x64E)(?=$([char]0x64A))", "$([char]0x646)$([char]0x64E)$([char]0x628)$([char]0x650)" }
+  if ($id -eq 80) { $raw = $raw -replace "(?<=$([char]0x626)$([char]0x650)$([char]0x643)$([char]0x64E)$([char]0x62A))$([char]0x650)(?=$([char]0x643))", [string][char]0x64E }
+  if ($id -eq 110) { $raw = $raw -replace "$([char]0x629) $([char]0x650)", "$([char]0x629)$([char]0x650)" } $r = [int]$x.REPEAT; $o = [ordered]@{ id = $id }
   $eve = @([regex]::Matches($raw, '\[([^\]]+)\]') | ForEach-Object { Clean $_.Groups[1].Value })
   $body = Clean ([regex]::Replace($raw, '\[[^\]]+\]', ''))
   if ($quran.ContainsKey($id)) {

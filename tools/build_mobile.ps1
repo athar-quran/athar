@@ -6,7 +6,7 @@ param(
   [string]$Root = '',
   [string]$Out = '',
   [switch]$Beta,
-  # Leaves the hadith section out of this build (card, pages, texts, pictures, credits). The source in web/ is not touched.
+  # Leaves the hadith section out of this build (pages, texts, pictures, credits); only a locked card stays on the home page. The source in web/ is not touched.
   [switch]$NoHadith,
   # Path to a Firebase web config (JSON). Without it the build has no account layer, only local storage.
   [string]$Firebase = '',
@@ -27,7 +27,9 @@ if ($NoHadith) {
     "else if\(h==='hadith'\)vHadith\(\);else if\(h==='hadith-saved'\)vHdSaved\(\);else if\(\(m=h\.match\(/\^hadith-[^;]*;",
     "\['book',tr\('\u0627\u0644\u062D\u062F\u064A\u062B','Hadith'\),tr\('[^']*','[^']*'\)\],")) {
     if (([regex]::Matches($s, $x)).Count -ne 1) { throw "NoHadith anchor: $x" }
-    $s = [regex]::Replace($s, $x, '')
+    # The card stays visible with a small lock (v256); routes and texts are removed.
+    $to = if ($x -match "hqCard") { [regex]::Match($s, $x).Value -replace "^\`$\{hqCard\('#hadith',", '${hqLock(' -replace "tr\('[^']*','The six hadith books'\)", "tr('\u0642\u0631\u064A\u0628\u0627\u064B','Coming soon')" } else { '' }
+    $at = [regex]::Match($s, $x); $s = $s.Remove($at.Index, $at.Length).Insert($at.Index, $to)
   }
 }
 
@@ -60,6 +62,8 @@ $rep = @(
     'تنبيه صادق: التعرف يعتمد على خدمة تحويل الكلام إلى نص الموجودة في متصفح جهازك'),
   @('يُحفظ في متصفحك، ويُزامَن بشكل خاص مع حسابك في Claude عند تسجيل الدخول، ولا يراه غيرك.',
     'يُحفظ على جهازك فقط، ولا يراه غيرك.'),
+  @('Progress is stored in your browser and privately synced to your Claude account.',
+    'Progress is stored only on your device. No one else can see it.'),
   @('وضع الضيف — التقدم محفوظ في هذا المتصفح فقط',
     'تقدمك محفوظ على هذا الجهاز'),
   @('/* ===== البدء ===== */',
@@ -100,6 +104,9 @@ if ($Firebase) {
   $old = 'يُحفظ على جهازك فقط، ولا يراه غيرك.'
   if (([regex]::Matches($s, [regex]::Escape($old))).Count -ne 1) { throw 'data usage text not found' }
   $s = $s.Replace($old, 'يُحفظ على جهازك. وإذا سجّلت الدخول يُزامَن مع حسابك على خوادم Google Firebase، ولا يقرؤه مستخدم غيرك.')
+  $old = 'Progress is stored only on your device. No one else can see it.'
+  if (([regex]::Matches($s, [regex]::Escape($old))).Count -ne 1) { throw 'English data usage text not found' }
+  $s = $s.Replace($old, 'Progress is stored on your device. If you sign in, it is synced to your account on Google Firebase servers, and no other user can read it.')
 }
 
 # -Beta: a test build hosted under <site>/beta/. It shares the origin with production, so every storage key,
@@ -173,7 +180,7 @@ Copy-Item (Join-Path $Root 'web/splash/*.jpg') (Join-Path $Out 'splash') -Force
 # ATHAR's own artwork (web/art): home cards, goal and stat icons, prayer skies. Pre-cached, so it also shows offline.
 New-Item -ItemType Directory -Force (Join-Path $Out 'art') | Out-Null
 Copy-Item (Join-Path $Root 'web/art/*.*') (Join-Path $Out 'art') -Force
-if ($NoHadith) { Get-ChildItem (Join-Path $Out 'art') -File | Where-Object { $_.Name -match '^(hd-.+|hadith|nabawi)\.jpg$' } | Remove-Item }
+if ($NoHadith) { Get-ChildItem (Join-Path $Out 'art') -File | Where-Object { $_.Name -match '^(hd-.+|nabawi)\.jpg$' } | Remove-Item }
 
 # Muezzin recordings (IslamWeb, source named in the app). Not pre-cached: the page keeps the ones the reader downloads ('athar-azan').
 if (-not $Assets) {
@@ -198,7 +205,7 @@ if (-not $sw.Contains("'lines.json'")) { $sw = $sw.Replace("'tajweed.json',", "'
 if (-not $sw.Contains("'art/")) { $sw = $sw.Replace("'lines.json',", "'lines.json'," + ((Get-ChildItem (Join-Path $Root 'web/art/*.*') | Sort-Object Name | ForEach-Object { "'art/$($_.Name)'," }) -join '')) }
 # Artwork added later also joins the offline list.
 Get-ChildItem (Join-Path $Root 'web/art/*.*') | Sort-Object Name | ForEach-Object { if (-not $sw.Contains("'art/$($_.Name)'")) { $sw = $sw.Replace("'manifest.json',", "'art/$($_.Name)','manifest.json',") } }
-if ($NoHadith) { $sw = [regex]::Replace($sw, "'art/(hd-[a-z]+|hadith|nabawi)\.jpg',", '') }
+if ($NoHadith) { $sw = [regex]::Replace($sw, "'art/(hd-[a-z]+|nabawi)\.jpg',", '') }
 if (-not $sw.Contains('tafsir/muyassar')) {
   $k = ' if(!own&&!font)return;'
   if (-not $sw.Contains($k)) { throw 'sw.js anchor not found' }
