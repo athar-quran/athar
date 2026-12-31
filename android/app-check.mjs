@@ -119,11 +119,14 @@ try {
   await shot('1-mushaf'); phone('1-mushaf-phone');
   check('the Mushaf appears', count > 0, count + ' ayahs on screen');
   const tj = await ev(`(async()=>{for(let i=0;i<20&&!document.querySelector('.tw');i++)await new Promise(r=>setTimeout(r,500));return [document.querySelectorAll('.tw').length,document.querySelectorAll('.tjo').length,window.CSS&&CSS.highlights?[...CSS.highlights.values()].reduce((n,h)=>n+h.size,0):0]})()`);
-  check('tajweed colours are painted', !!tj && tj[0] > 0 && tj[1] + tj[2] > 0, 'words, old way, new way: ' + JSON.stringify(tj)); phone('1-tajweed-phone');
+  // The owner switched the colours off until reviewed ones exist (TJ_OFF in web/index.html). Then the check is the opposite: no colour at all.
+  const tjOff = /const TJ_OFF=true\b/.test(fs.readFileSync('web/index.html', 'utf8'));
+  if (tjOff) check('tajweed colours are off, as the owner asked', !!tj && tj[1] + tj[2] === 0,  'words, old way, new way: ' + JSON.stringify(tj));
+  else check('tajweed colours are painted', !!tj && tj[0] > 0 && tj[1] + tj[2] > 0, 'words, old way, new way: ' + JSON.stringify(tj)); phone('1-tajweed-phone');
   // The proof is the picture itself: coloured pixels inside the ayahs (an old WebView can hold the marks and draw no colour)
   const pic = await call('Page.captureScreenshot', { format: 'png' });
   const px = pic.result ? await ev(`(async()=>{const b=Uint8Array.from(atob('${pic.result.data}'),c=>c.charCodeAt(0)),m=await createImageBitmap(new Blob([b],{type:'image/png'})),c=document.createElement('canvas');c.width=m.width;c.height=m.height;const g=c.getContext('2d');g.drawImage(m,0,0);const k=m.width/innerWidth;let n=0;for(const e of document.querySelectorAll('#view .tw')){const r=e.getBoundingClientRect();if(r.width<1||r.top<0||r.bottom>innerHeight)continue;const d=g.getImageData(r.left*k,r.top*k,Math.max(1,r.width*k),Math.max(1,r.height*k)).data;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>70)n++}return n})()`) : -1;
-  check('tajweed colours are visible in the picture', px > 100, px + ' coloured pixels; ' + (await ev('(navigator.userAgent.match(/Chrome.[0-9]+/)||[])[0]')));
+  if (!tjOff) check('tajweed colours are visible in the picture', px > 100, px + ' coloured pixels; ' + (await ev('(navigator.userAgent.match(/Chrome.[0-9]+/)||[])[0]')));
   const fonts = await ev(`(async()=>{await document.fonts.ready;return ['KFGQPC Hafs','Tajawal'].map(f=>f+':'+document.fonts.check('20px "'+f+'"')).join(' ')})()`);
   check('fonts', true, String(fonts), 'info');
 
