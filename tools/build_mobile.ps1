@@ -8,6 +8,8 @@ param(
   [switch]$Beta,
   # Leaves the hadith section out of this build (pages, texts, pictures, credits); only a locked card stays on the home page. The source in web/ is not touched.
   [switch]$NoHadith,
+  # Locks the groups: the section opens and says 'soon', and nothing in it reads or writes the database.
+  [switch]$NoGroups,
   # Path to a Firebase web config (JSON). Without it the build has no account layer, only local storage.
   [string]$Firebase = '',
   [string]$Contact = '',
@@ -31,6 +33,11 @@ if ($NoHadith) {
     $to = if ($x -match "hqCard") { [regex]::Match($s, $x).Value -replace "^\`$\{hqCard\('#hadith',", '${hqLock(' -replace "tr\('[^']*','The six hadith books'\)", "tr('\u0642\u0631\u064A\u0628\u0627\u064B','Coming soon')" } else { '' }
     $at = [regex]::Match($s, $x); $s = $s.Remove($at.Index, $at.Length).Insert($at.Index, $to)
   }
+}
+
+if ($NoGroups) {
+  if (([regex]::Matches($s, 'const GLK=false,')).Count -ne 1) { throw 'NoGroups anchor' }
+  $s = $s.Replace('const GLK=false,', 'const GLK=true,')
 }
 
 if ($Assets) {
@@ -112,7 +119,7 @@ if ($Firebase) {
 # -Beta: a test build hosted under <site>/beta/. It shares the origin with production, so every storage key,
 # cache name and the app identity must differ, or the two versions would overwrite each other's data.
 if ($Beta) {
-  foreach ($k in "'athar.state", "'athar.intro", "'athar.actp", "'athar.adhan", "'athar-audio'", "'athar-tafsir'", "'athar-azan'", "'athar-hadith","'athar.engine'", "'athar-engine'", "'athar.hello'", "'athar.rec'", "'athar-rec'", "'athar.wx'") {
+  foreach ($k in "'athar.state", "'athar.intro", "'athar.actp", "'athar.adhan", "'athar-audio'", "'athar-tafsir'", "'athar-azan'", "'athar-hadith","'athar.engine'", "'athar-engine'", "'athar.hello'", "'athar.rec'", "'athar-rec'", "'athar.wx'", "'athar.qibla'") {
     if (-not $s.Contains($k)) { throw "storage key not found: $k" }
     $s = $s.Replace($k, $k.Replace("'athar", "'athar-beta"))
   }
@@ -180,6 +187,9 @@ Copy-Item (Join-Path $Root 'web/splash/*.jpg') (Join-Path $Out 'splash') -Force
 # ATHAR's own artwork (web/art): home cards, goal and stat icons, prayer skies. Pre-cached, so it also shows offline.
 New-Item -ItemType Directory -Force (Join-Path $Out 'art') | Out-Null
 Copy-Item (Join-Path $Root 'web/art/*.*') (Join-Path $Out 'art') -Force
+# Group scenes (v258): 4.4 MB, loaded on the first visit to the groups, so they are not in the offline list.
+New-Item -ItemType Directory -Force (Join-Path $Out 'art/g') | Out-Null
+Copy-Item (Join-Path $root 'web/art/g/*') (Join-Path $Out 'art/g') -Force
 if ($NoHadith) { Get-ChildItem (Join-Path $Out 'art') -File | Where-Object { $_.Name -match '^(hd-.+|nabawi)\.jpg$' } | Remove-Item }
 
 # Muezzin recordings (IslamWeb, source named in the app). Not pre-cached: the page keeps the ones the reader downloads ('athar-azan').
